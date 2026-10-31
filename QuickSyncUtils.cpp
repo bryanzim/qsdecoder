@@ -55,6 +55,9 @@ struct
 // GPU tiled memory (uncached speculative write back memory)
 // Performance tip: page offset (12 lsb) of both addresses should be different
 //  optimally use a 2K offset between them.
+#if defined(__clang__)
+__attribute__((target("sse4.1")))
+#endif
 void* gpu_memcpy_sse41(void* d, const void* s, size_t size)
 {
     static const size_t regsInLoop = 2;
