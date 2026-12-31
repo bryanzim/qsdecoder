@@ -1,2 +1,5 @@
 *.user
 .vs
+/build/
+/out/
+CMakeUserPresets.json
