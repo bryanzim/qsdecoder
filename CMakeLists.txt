@@ -33,7 +33,7 @@ message(STATUS "Building IntelQuickSyncDecoder with ${QS_COMPILER} for ${QS_ARCH
 
 set(QS_DIRECTX_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/directx/include")
 
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS ON)
 
