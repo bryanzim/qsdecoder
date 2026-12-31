@@ -1,10 +1,10 @@
 /*
  * Copyright (c) 2011, INTEL CORPORATION
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without modification,
  * are permitted provided that the following conditions are met:
- * 
+ *
  * Redistributions of source code must retain the above copyright notice,
  * this list of conditions and the following disclaimer.
  * Redistributions in binary form must reproduce the above copyright notice,
@@ -28,14 +28,18 @@
 
 #pragma once
 
-extern "C" 
+#include "QuickSync_defs.h"
+
+#include <cstddef>
+
+extern "C"
 {
     // SSE4.1 based memcpy that copies from video memory to system memory
-    void* gpu_memcpy_sse41(void* d, const void* s, size_t _size);
+    void* gpu_memcpy_sse41(void* d, const void* s, std::size_t _size);
     // AVX2 based memcpy that copies from video memory to system memory
-    void* gpu_memcpy_avx2(void* d, const void* s, size_t size);
-    void* mt_memcpy(void* d, const void* s, size_t size);
-    void* mt_gpu_memcpy(void* d, const void* s, size_t size);
+    void* gpu_memcpy_avx2(void* d, const void* s, std::size_t size);
+    void* mt_memcpy(void* d, const void* s, std::size_t size);
+    void* mt_gpu_memcpy(void* d, const void* s, std::size_t size);
 }
 
 // Finds greatest common divider
@@ -48,40 +52,41 @@ mfxStatus PARtoDAR(DWORD parw, DWORD parh, DWORD w, DWORD h, DWORD& darw, DWORD&
 mfxStatus DARtoPAR(mfxU32 darw, mfxU32 darh, mfxU32 w, mfxU32 h, mfxU16& parw, mfxU16& parh);
 
 // Name from codec identifier (MSDK enum)
-const char* GetCodecName(DWORD codec);
+[[nodiscard]] const char* GetCodecName(DWORD codec);
 
 // Name of codec's profile - profile identifier is accoding to DirectShow
-const char* GetProfileName(DWORD codec, DWORD profile);
+[[nodiscard]] const char* GetProfileName(DWORD codec, DWORD profile);
 
 // Returns true when running on SSE4.1 HW - Intel Penryn or newer.
-bool IsSSE41Enabled();
+[[nodiscard]] bool IsSSE41Enabled();
 
 // Returns true when running on AVX2 HW - Intel 4th generation Core (Haswell) or newer
-bool IsAVX2Enabled();
+[[nodiscard]] bool IsAVX2Enabled();
 
 // Set current thread name in VS debugger
-void SetThreadName(LPCSTR szThreadName, DWORD dwThreadID = -1 /* current thread */);
+void SetThreadName(LPCSTR szThreadName, DWORD dwThreadID = static_cast<DWORD>(-1) /* current thread */);
 
 // Get an Intel GPU ID using Direct3D9 (screen must be connected to Intel GPU)
-int GetIntelAdapterIdD3D9(IDirect3D9* _pd3d);
+[[nodiscard]] int GetIntelAdapterIdD3D9(IDirect3D9* _pd3d);
 
 // Get the ID of the adapter (GPU) associated with an MSDK session, -1 for SW session
-int GetMSDKAdapterNumber(mfxSession session);
+[[nodiscard]] int GetMSDKAdapterNumber(mfxSession session);
 
 #ifdef _DEBUG
 // Print assert to debugger output
-void DebugAssert(const TCHAR *pCondition,const TCHAR *pFileName, int iLine);
+void DebugAssert(const TCHAR* pCondition, const TCHAR* pFileName, int iLine);
 #endif
 
-typedef void* (*Tmemcpy)(void*, const void*, size_t);
+using Tmemcpy = void* (*)(void*, const void*, std::size_t);
 
 // Wrapper for low level critical section
 class CQsLock
 {
     friend class CQsAutoLock;
     friend class CQsAutoUnlock;
-public:
-    CQsLock()  { InitializeCriticalSection(&m_CritSec); }
+
+  public:
+    explicit CQsLock() { InitializeCriticalSection(&m_CritSec); }
     ~CQsLock() { DeleteCriticalSection(&m_CritSec); }
     __forceinline bool IsLocked()
     {
@@ -95,11 +100,17 @@ public:
         return true;
     }
 
-private:
+  private:
     // Lock and Unlock are private and can only be called from
     // the CQsAutoLock/CQsAutoUnlock classes
-    __forceinline void Lock()   { ASSERT(this != NULL); EnterCriticalSection(&m_CritSec); }
-    __forceinline void Unlock() { ASSERT(this != NULL); LeaveCriticalSection(&m_CritSec); }
+    __forceinline void Lock()
+    {
+        EnterCriticalSection(&m_CritSec);
+    }
+    __forceinline void Unlock()
+    {
+        LeaveCriticalSection(&m_CritSec);
+    }
 
     // Make copy constructor and assignment operator inaccessible
     DISALLOW_COPY_AND_ASSIGN(CQsLock)
@@ -110,21 +121,25 @@ private:
 // when the auto-lock object goes out of scope
 class CQsAutoLock
 {
-public:
-    __forceinline CQsAutoLock(CQsLock* plock)
+  public:
+    __forceinline explicit CQsAutoLock(CQsLock* plock)
     {
         m_pLock = plock;
-        if (m_pLock != NULL)
+        if (m_pLock != nullptr)
+        {
             m_pLock->Lock();
+        }
     }
 
     __forceinline ~CQsAutoLock()
     {
-        if (m_pLock != NULL)
+        if (m_pLock != nullptr)
+        {
             m_pLock->Unlock();
+        }
     }
 
-private:
+  private:
     DISALLOW_COPY_AND_ASSIGN(CQsAutoLock);
     CQsLock* m_pLock;
 };
@@ -133,21 +148,25 @@ private:
 // when the auto-unlock object goes out of scope
 class CQsAutoUnlock
 {
-public:
-    __forceinline CQsAutoUnlock(CQsLock* plock)
+  public:
+    __forceinline explicit CQsAutoUnlock(CQsLock* plock)
     {
         m_pLock = plock;
-        if (m_pLock != NULL)
+        if (m_pLock != nullptr)
+        {
             m_pLock->Unlock();
+        }
     }
 
     __forceinline ~CQsAutoUnlock()
     {
-        if (m_pLock != NULL)
+        if (m_pLock != nullptr)
+        {
             m_pLock->Lock();
+        }
     }
 
-private:
+  private:
     DISALLOW_COPY_AND_ASSIGN(CQsAutoUnlock);
     CQsLock* m_pLock;
 };
@@ -155,29 +174,27 @@ private:
 // Simple SSE friendly buffer class
 class CQsAlignedBuffer
 {
-public:
-    CQsAlignedBuffer(size_t bufferSize) : m_BufferSize(bufferSize)
+  public:
+    explicit CQsAlignedBuffer(std::size_t bufferSize)
+        : m_BufferSize(bufferSize)
     {
-        m_Buffer = (BYTE*)_aligned_malloc(m_BufferSize, 64);
+        m_Buffer = static_cast<BYTE*>(_aligned_malloc(m_BufferSize, 64U));
     }
 
-    ~CQsAlignedBuffer()
-    {
-        _aligned_free(m_Buffer);
-    }
+    ~CQsAlignedBuffer() { _aligned_free(m_Buffer); }
 
-    __forceinline size_t GetBufferSize() { return m_BufferSize; }
-    __forceinline BYTE* GetBuffer() { return m_Buffer; }
+    __forceinline std::size_t GetBufferSize() noexcept { return m_BufferSize; }
+    __forceinline BYTE* GetBuffer() noexcept { return m_Buffer; }
 
-private:
-    size_t m_BufferSize;
+  private:
+    std::size_t m_BufferSize;
     BYTE* m_Buffer;
 };
 
 class CQsTimer
 {
-public:
-    CQsTimer()
+  public:
+    explicit CQsTimer()
     {
         LARGE_INTEGER freq;
         QueryPerformanceFrequency(&freq);
@@ -197,18 +214,15 @@ public:
         QueryPerformanceCounter(&m_Start);
     }
 
-    __forceinline void Stop()
-    {
-        QueryPerformanceCounter(&m_Stop);
-    }
+    __forceinline void Stop() { QueryPerformanceCounter(&m_Stop); }
 
     __forceinline double GetDuration() const
     {
-        return (double)(m_Stop.QuadPart - m_Start.QuadPart - m_Correction) * 1000000.0 / m_Frequency;
+        return static_cast<double>(m_Stop.QuadPart - m_Start.QuadPart - m_Correction) * 1000000.0 /
+               static_cast<double>(m_Frequency);
     }
 
-
-protected:
+  protected:
     LARGE_INTEGER m_Start;
     LARGE_INTEGER m_Stop;
 

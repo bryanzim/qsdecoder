@@ -1,0 +1,166 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 4,
+    "minor": 2,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "windows-base",
+      "hidden": true,
+      "generator": "Visual Studio 18 2026",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "QS_MEDIA_API": "VPL"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "windows-msdk",
+      "hidden": true,
+      "inherits": "windows-base",
+      "cacheVariables": {
+        "QS_MEDIA_API": "MSDK"
+      }
+    },
+    {
+      "name": "msvc-x64",
+      "displayName": "MSVC x64",
+      "inherits": "windows-base",
+      "architecture": "x64"
+    },
+    {
+      "name": "msvc-x86",
+      "displayName": "MSVC x86",
+      "inherits": "windows-base",
+      "architecture": "Win32"
+    },
+    {
+      "name": "clang-x64",
+      "displayName": "clang-cl x64",
+      "inherits": "windows-base",
+      "architecture": "x64",
+      "toolset": "ClangCL"
+    },
+    {
+      "name": "clang-x86",
+      "displayName": "clang-cl x86",
+      "inherits": "windows-base",
+      "architecture": "Win32",
+      "toolset": "ClangCL"
+    },
+    {
+      "name": "msvc-x64-msdk",
+      "displayName": "MSVC x64 Media SDK",
+      "inherits": "windows-msdk",
+      "architecture": "x64"
+    },
+    {
+      "name": "msvc-x86-msdk",
+      "displayName": "MSVC x86 Media SDK",
+      "inherits": "windows-msdk",
+      "architecture": "Win32"
+    },
+    {
+      "name": "clang-x64-msdk",
+      "displayName": "clang-cl x64 Media SDK",
+      "inherits": "windows-msdk",
+      "architecture": "x64",
+      "toolset": "ClangCL"
+    },
+    {
+      "name": "clang-x86-msdk",
+      "displayName": "clang-cl x86 Media SDK",
+      "inherits": "windows-msdk",
+      "architecture": "Win32",
+      "toolset": "ClangCL"
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "msvc-x64-debug",
+      "configurePreset": "msvc-x64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "msvc-x64-release",
+      "configurePreset": "msvc-x64",
+      "configuration": "Release"
+    },
+    {
+      "name": "msvc-x86-debug",
+      "configurePreset": "msvc-x86",
+      "configuration": "Debug"
+    },
+    {
+      "name": "msvc-x86-release",
+      "configurePreset": "msvc-x86",
+      "configuration": "Release"
+    },
+    {
+      "name": "clang-x64-debug",
+      "configurePreset": "clang-x64",
+      "configuration": "Debug"
+    },
+    {
+      "name": "clang-x64-release",
+      "configurePreset": "clang-x64",
+      "configuration": "Release"
+    },
+    {
+      "name": "clang-x86-debug",
+      "configurePreset": "clang-x86",
+      "configuration": "Debug"
+    },
+    {
+      "name": "clang-x86-release",
+      "configurePreset": "clang-x86",
+      "configuration": "Release"
+    },
+    {
+      "name": "msvc-x64-msdk-debug",
+      "configurePreset": "msvc-x64-msdk",
+      "configuration": "Debug"
+    },
+    {
+      "name": "msvc-x64-msdk-release",
+      "configurePreset": "msvc-x64-msdk",
+      "configuration": "Release"
+    },
+    {
+      "name": "msvc-x86-msdk-debug",
+      "configurePreset": "msvc-x86-msdk",
+      "configuration": "Debug"
+    },
+    {
+      "name": "msvc-x86-msdk-release",
+      "configurePreset": "msvc-x86-msdk",
+      "configuration": "Release"
+    },
+    {
+      "name": "clang-x64-msdk-debug",
+      "configurePreset": "clang-x64-msdk",
+      "configuration": "Debug"
+    },
+    {
+      "name": "clang-x64-msdk-release",
+      "configurePreset": "clang-x64-msdk",
+      "configuration": "Release"
+    },
+    {
+      "name": "clang-x86-msdk-debug",
+      "configurePreset": "clang-x86-msdk",
+      "configuration": "Debug"
+    },
+    {
+      "name": "clang-x86-msdk-release",
+      "configurePreset": "clang-x86-msdk",
+      "configuration": "Release"
+    }
+  ]
+}

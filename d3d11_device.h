@@ -1,10 +1,10 @@
 /*
  * Copyright (c) 2013, INTEL CORPORATION
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without modification,
  * are permitted provided that the following conditions are met:
- * 
+ *
  * Redistributions of source code must retain the above copyright notice,
  * this list of conditions and the following disclaimer.
  * Redistributions in binary form must reproduce the above copyright notice,
@@ -31,24 +31,24 @@
 #if MFX_D3D11_SUPPORT
 #include "hw_device.h"
 
-class CD3D11Device: public CHWDevice
+class CD3D11Device : public CHWDevice
 {
-public:
+  public:
     // ctor/dtor
-    CD3D11Device();
+    explicit CD3D11Device();
     virtual ~CD3D11Device();
     //
     virtual mfxStatus Init(int nAdapterNum);
     virtual mfxStatus Reset();
-    virtual mfxHDL    GetHandle(mfxHandleType type);
-    virtual void      Close();
+    [[nodiscard]] virtual mfxHDL GetHandle(mfxHandleType type);
+    virtual void Close();
 
-protected:
-    CComPtr<ID3D11Device>         m_pD3D11Device;
-    CComPtr<ID3D11DeviceContext>  m_pD3D11Ctx;
-    CComQIPtr<ID3D11VideoDevice>  m_pDX11VideoDevice;
+  protected:
+    CComPtr<ID3D11Device> m_pD3D11Device;
+    CComPtr<ID3D11DeviceContext> m_pD3D11Ctx;
+    CComQIPtr<ID3D11VideoDevice> m_pDX11VideoDevice;
     CComQIPtr<ID3D11VideoContext> m_pVideoContext;
-    CComQIPtr<IDXGIAdapter>       m_pAdapter;
-    CComPtr<IDXGIFactory2>        m_pDXGIFactory;
+    CComQIPtr<IDXGIAdapter> m_pAdapter;
+    CComPtr<IDXGIFactory2> m_pDXGIFactory;
 };
-#endif //#if MFX_D3D11_SUPPORT
+#endif // #if MFX_D3D11_SUPPORT

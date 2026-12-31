@@ -1,10 +1,10 @@
 /*
  * Copyright (c) 2013, INTEL CORPORATION
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without modification,
  * are permitted provided that the following conditions are met:
- * 
+ *
  * Redistributions of source code must retain the above copyright notice,
  * this list of conditions and the following disclaimer.
  * Redistributions in binary form must reproduce the above copyright notice,
@@ -28,74 +28,79 @@
 
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
+
 enum H264_STREAM_TYPE
 {
-    RTP     = 1, // No start codes - prefixed with length field
-    AnnexB  = 2  // With start codes (00 00 00 01) - first 00 is optional
+    RTP = 1,   // No start codes - prefixed with length field
+    AnnexB = 2 // With start codes (00 00 00 01) - first 00 is optional
 };
 
 enum NALU_TYPE
 {
-    NALU_TYPE_SLICE     = 1,
-    NALU_TYPE_DPA       = 2,
-    NALU_TYPE_DPB       = 3,
-    NALU_TYPE_DPC       = 4,
-    NALU_TYPE_IDR       = 5,
-    NALU_TYPE_SEI       = 6,
-    NALU_TYPE_SPS       = 7,
-    NALU_TYPE_PPS       = 8,
-    NALU_TYPE_AUD       = 9,
-    NALU_TYPE_EOSEQ     = 10,
-    NALU_TYPE_EOSTREAM  = 11,
-    NALU_TYPE_FILL      = 12,
+    NALU_TYPE_SLICE = 1,
+    NALU_TYPE_DPA = 2,
+    NALU_TYPE_DPB = 3,
+    NALU_TYPE_DPC = 4,
+    NALU_TYPE_IDR = 5,
+    NALU_TYPE_SEI = 6,
+    NALU_TYPE_SPS = 7,
+    NALU_TYPE_PPS = 8,
+    NALU_TYPE_AUD = 9,
+    NALU_TYPE_EOSEQ = 10,
+    NALU_TYPE_EOSTREAM = 11,
+    NALU_TYPE_FILL = 12,
     NALU_TYPE_MAX_VALID = 12
 };
 
- enum NALU_REF_IDC
- {
-    NALU_PRIORITY_DISPOSABLE  = 0,
-    NALU_PRIORITY_LOW         = 1,
-    NALU_PRIORITY_HIGH        = 2,
-    NALU_PRIORITY_HIGHEST     = 3
- };
-
-union H264_NAL
+enum NALU_REF_IDC
 {
-    uint8_t data;
+    NALU_PRIORITY_DISPOSABLE = 0,
+    NALU_PRIORITY_LOW = 1,
+    NALU_PRIORITY_HIGH = 2,
+    NALU_PRIORITY_HIGHEST = 3
+};
+
+union H264_NAL {
+    std::uint8_t data;
     struct
     {
-        NALU_TYPE nal_unit_type     : 5;
-        unsigned  nal_reference_idc : 2; /* VS2010 treat  NALU_REF_IDC as signed - should be unsigned*/
-        unsigned  forbidden_bit     : 1;
+        NALU_TYPE nal_unit_type : 5;
+        unsigned nal_reference_idc : 2; /* VS2010 treat  NALU_REF_IDC as signed - should be unsigned*/
+        unsigned forbidden_bit : 1;
     };
 };
 
 enum H264_NAL_RC
 {
-    NALU_OK      = 0,  // Full NAL
-    NALU_PARTIAL = 1,  // partial - need to resend the partial packet concatinated to the next packet
-    NALU_INVALID = 2,  // Invalid attributes - decoder should usually discard this one
-    NALU_EOS     = 3   // End of stream - nothing to output
+    NALU_OK = 0,      // Full NAL
+    NALU_PARTIAL = 1, // partial - need to resend the partial packet concatinated to the next packet
+    NALU_INVALID = 2, // Invalid attributes - decoder should usually discard this one
+    NALU_EOS = 3      // End of stream - nothing to output
 };
 
-#define IS_VALID_NALU(n) (n > 0 && n <= NALU_TYPE_MAX_VALID)
+#define IS_VALID_NALU(n) (((n) > 0U) && ((n) <= NALU_TYPE_MAX_VALID))
 
 class H264_NaluIterator
 {
-public:
-    H264_NaluIterator(const uint8_t *pBuffer, size_t bufSize, int nalSize);
-    H264_STREAM_TYPE GetStreamType() const { return m_StreamType; }
-    NALU_TYPE      GetNaluType() const { return m_Nal.nal_unit_type; }
-    NALU_REF_IDC   GetNaluRefIdc() const { return (NALU_REF_IDC)m_Nal.nal_reference_idc; }
-    bool           IsRefFrame() const { return (m_Nal.nal_reference_idc != NALU_PRIORITY_DISPOSABLE); }
-    size_t         GetDataLength() const { return m_CurPos - m_NalDataPos; }
-    const uint8_t* GetDataBuffer() const { return m_pBuffer + m_NalDataPos; }
-    size_t         GetNalLength() const { return m_CurPos - m_NalPos; }
-    const uint8_t* GetNALBuffer() const { return m_pBuffer + m_NalPos; }
-    bool IsEOF() const { return m_CurPos >= m_BufSize; }
-    H264_NAL_RC Next();
+  public:
+    explicit H264_NaluIterator(const std::uint8_t* pBuffer, std::size_t bufSize, int nalSize);
+    [[nodiscard]] H264_STREAM_TYPE GetStreamType() const noexcept { return m_StreamType; }
+    [[nodiscard]] NALU_TYPE GetNaluType() const noexcept { return m_Nal.nal_unit_type; }
+    [[nodiscard]] NALU_REF_IDC GetNaluRefIdc() const noexcept
+    {
+        return static_cast<NALU_REF_IDC>(m_Nal.nal_reference_idc);
+    }
+    [[nodiscard]] bool IsRefFrame() const noexcept { return (m_Nal.nal_reference_idc != NALU_PRIORITY_DISPOSABLE); }
+    [[nodiscard]] std::size_t GetDataLength() const noexcept { return m_CurPos - m_NalDataPos; }
+    [[nodiscard]] const std::uint8_t* GetDataBuffer() const noexcept { return m_pBuffer + m_NalDataPos; }
+    [[nodiscard]] std::size_t GetNalLength() const noexcept { return m_CurPos - m_NalPos; }
+    [[nodiscard]] const std::uint8_t* GetNALBuffer() const noexcept { return m_pBuffer + m_NalPos; }
+    [[nodiscard]] bool IsEOF() const noexcept { return m_CurPos >= m_BufSize; }
+    [[nodiscard]] H264_NAL_RC Next();
 
-private:
+  private:
     // No copying supported!
     H264_NaluIterator(const H264_NaluIterator&);
     H264_NaluIterator& operator=(const H264_NaluIterator&);
@@ -103,13 +108,13 @@ private:
     bool FindNextStartCode();
 
     // data members
-    const int        m_NalSize;
-    const uint8_t*   m_pBuffer;
-    const size_t     m_BufSize;
-    H264_STREAM_TYPE m_StreamType;  // Either AVC or AnnexB
-    H264_NAL         m_Nal;
-    size_t           m_CurPos;
-    size_t           m_NextRTP;
-    size_t           m_NalPos;      // NALU start (including startcode / size)
-    size_t           m_NalDataPos;  // Data part of NALU
+    const int m_NalSize;
+    const std::uint8_t* m_pBuffer;
+    const std::size_t m_BufSize;
+    H264_STREAM_TYPE m_StreamType; // Either AVC or AnnexB
+    H264_NAL m_Nal;
+    std::size_t m_CurPos;
+    std::size_t m_NextRTP;
+    std::size_t m_NalPos;     // NALU start (including startcode / size)
+    std::size_t m_NalDataPos; // Data part of NALU
 };

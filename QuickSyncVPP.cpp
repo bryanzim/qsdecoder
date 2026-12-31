@@ -1,10 +1,10 @@
 /*
  * Copyright (c) 2013, INTEL CORPORATION
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without modification,
  * are permitted provided that the following conditions are met:
- * 
+ *
  * Redistributions of source code must retain the above copyright notice,
  * this list of conditions and the following disclaimer.
  * Redistributions in binary form must reproduce the above copyright notice,
@@ -27,34 +27,39 @@
  */
 
 #include "stdafx.h"
+
+#include "QuickSyncVPP.h"
+
 #include "IQuickSyncDecoder.h"
 #include "QuickSync_defs.h"
 #include "QuickSyncUtils.h"
-#include "QuickSyncVPP.h"
 
-CQuickSyncVPP::CQuickSyncVPP(bool bUseD3dAlloc, MFXFrameAllocator* pFrameAllocator) :
-    m_pVPP(NULL),
-    m_pVideoSession(NULL),
-    m_nPitch(0),
-    m_bNeedReset(true),
-    m_bEnableDI(true),
-    m_pFrameAllocator(pFrameAllocator),
-    m_pFrameSurfaces(NULL),
-    m_nRequiredFramesNum(0),
-    m_bUseD3DAlloc(bUseD3dAlloc)
+#include <array>
+#include <cstring>
+#include <vector>
+
+CQuickSyncVPP::CQuickSyncVPP(bool bUseD3dAlloc, MFXFrameAllocator* pFrameAllocator)
+    : m_pVPP(nullptr)
+    , m_pVideoSession(nullptr)
+    , m_nPitch(0U)
+    , m_bNeedReset(true)
+    , m_bEnableDI(true)
+    , m_pFrameAllocator(pFrameAllocator)
+    , m_pFrameSurfaces(nullptr)
+    , m_nRequiredFramesNum(0U)
+    , m_bUseD3DAlloc(bUseD3dAlloc)
 {
     MSDK_TRACE("QsVPP: VPP created\n");
 
     MSDK_ZERO_VAR(m_ApiVersion);
     MSDK_ZERO_VAR(m_Config);
     MSDK_ZERO_VAR(m_VppVideoParams);
-    MSDK_ZERO_MEMORY((void*)&m_LockedSurfaces, sizeof(m_LockedSurfaces));
+    MSDK_ZERO_MEMORY(const_cast<LONG*>(m_LockedSurfaces), sizeof(m_LockedSurfaces));
     MSDK_ZERO_VAR(m_AllocResponse);
 }
 
 CQuickSyncVPP::~CQuickSyncVPP()
 {
-    ASSERT(this != NULL);
     CQsAutoLock lock(&m_csLock);
     Close();
     MSDK_TRACE("QsVPP: VPP destroyed\n");
@@ -63,21 +68,22 @@ CQuickSyncVPP::~CQuickSyncVPP()
 void CQuickSyncVPP::Close()
 {
     if (!m_pVPP)
+    {
         return;
+    }
 
     MSDK_TRACE("QsVPP: VPP closed\n");
 
     MSDK_SAFE_DELETE(m_pVPP);
 
     FreeFrameAllocator();
-    m_pVideoSession = NULL;
+    m_pVideoSession = nullptr;
 }
 
 mfxStatus CQuickSyncVPP::Reset(const CQsConfig& config, MFXVideoSession* pVideoSession, mfxFrameSurface1* pSurface)
 {
     MSDK_TRACE("QsVPP: VPP reset\n");
 
-    ASSERT(this != NULL);
     CQsAutoLock lock(&m_csLock);
 
     if (!config.bEnableVideoProcessing)
@@ -95,37 +101,32 @@ mfxStatus CQuickSyncVPP::Reset(const CQsConfig& config, MFXVideoSession* pVideoS
     if (config.bVppEnableForcedDeinterlacing)
     {
         m_bEnableDI = true;
-        m_DefaultPicStruct = 0;
+        m_DefaultPicStruct = 0U;
 
         switch (config.eFieldOrder)
         {
-        case QS_FIELD_AUTO:
+        case QS_FIELD_AUTO: {
+            if (pSurface->Info.PicStruct & MFX_PICSTRUCT_FIELD_TFF)
             {
-                if (pSurface->Info.PicStruct & MFX_PICSTRUCT_FIELD_TFF)
-                {
-                    m_DefaultPicStruct = MFX_PICSTRUCT_FIELD_TFF;
-                }
-                else if (pSurface->Info.PicStruct & MFX_PICSTRUCT_FIELD_BFF)
-                {
-                    m_DefaultPicStruct = MFX_PICSTRUCT_FIELD_BFF;
-                }
+                m_DefaultPicStruct = MFX_PICSTRUCT_FIELD_TFF;
             }
-            break;
-        case QS_FIELD_TFF:
-            m_DefaultPicStruct = MFX_PICSTRUCT_FIELD_TFF;
-            break;
-        case QS_FIELD_BFF:
-            m_DefaultPicStruct = MFX_PICSTRUCT_FIELD_BFF;
-            break;
-        default:
-            break;
+            else if (pSurface->Info.PicStruct & MFX_PICSTRUCT_FIELD_BFF)
+            {
+                m_DefaultPicStruct = MFX_PICSTRUCT_FIELD_BFF;
+            }
+        }
+        break;
+        case QS_FIELD_TFF: m_DefaultPicStruct = MFX_PICSTRUCT_FIELD_TFF; break;
+        case QS_FIELD_BFF: m_DefaultPicStruct = MFX_PICSTRUCT_FIELD_BFF; break;
+        default: break;
         }
 
         pSurface->Info.PicStruct = m_DefaultPicStruct;
     }
 
     // Check if VPP is enabled
-    if ((!config.bVppEnableDeinterlacing || !m_bEnableDI) && config.nVppDenoiseStrength == 0 && config.nVppDetailStrength == 0)
+    if (((!config.bVppEnableDeinterlacing) || (!m_bEnableDI)) && (config.nVppDenoiseStrength == 0) &&
+        (config.nVppDetailStrength == 0))
     {
         Close();
         return MFX_ERR_NOT_INITIALIZED;
@@ -137,34 +138,36 @@ mfxStatus CQuickSyncVPP::Reset(const CQsConfig& config, MFXVideoSession* pVideoS
     m_pVideoSession = pVideoSession;
 
     // Create VPP video params
-    m_VppVideoParams.vpp.In  = pSurface->Info;
+    m_VppVideoParams.vpp.In = pSurface->Info;
     m_VppVideoParams.vpp.Out = pSurface->Info;
-    m_VppVideoParams.vpp.In.AspectRatioH = m_VppVideoParams.vpp.In.AspectRatioW = 0;
-    m_VppVideoParams.vpp.Out.AspectRatioH = m_VppVideoParams.vpp.Out.AspectRatioW = 0;
-    m_VppVideoParams.IOPattern = (m_bUseD3DAlloc) ? 
-        MFX_IOPATTERN_OUT_VIDEO_MEMORY | MFX_IOPATTERN_IN_VIDEO_MEMORY : 
-        MFX_IOPATTERN_OUT_SYSTEM_MEMORY | MFX_IOPATTERN_IN_SYSTEM_MEMORY;
+    m_VppVideoParams.vpp.In.AspectRatioH = m_VppVideoParams.vpp.In.AspectRatioW = 0U;
+    m_VppVideoParams.vpp.Out.AspectRatioH = m_VppVideoParams.vpp.Out.AspectRatioW = 0U;
+    m_VppVideoParams.IOPattern = (m_bUseD3DAlloc) ? MFX_IOPATTERN_OUT_VIDEO_MEMORY | MFX_IOPATTERN_IN_VIDEO_MEMORY
+                                                  : MFX_IOPATTERN_OUT_SYSTEM_MEMORY | MFX_IOPATTERN_IN_SYSTEM_MEMORY;
 
-//
-// Setup output fields
-//
+    //
+    // Setup output fields
+    //
     // Enable auto-deinterlacing by forcing output frames to be progressive
-    if (m_Config.bVppEnableDeinterlacing && m_bEnableDI)
+    if ((m_Config.bVppEnableDeinterlacing) && (m_bEnableDI))
     {
-        if ((pSurface->Info.PicStruct & 0x1F) != MFX_PICSTRUCT_PROGRESSIVE)
+        if ((pSurface->Info.PicStruct & 0x1FU) != MFX_PICSTRUCT_PROGRESSIVE)
         {
             m_VppVideoParams.vpp.Out.PicStruct = MFX_PICSTRUCT_PROGRESSIVE;
-            double inputFrameRate = (m_VppVideoParams.vpp.Out.FrameRateExtD > 0) ? (double)m_VppVideoParams.vpp.Out.FrameRateExtN / (double)m_VppVideoParams.vpp.Out.FrameRateExtD : 0;
-            if (m_Config.bVppEnableFullRateDI &&  inputFrameRate < 30.001)
+            const double inputFrameRate = (m_VppVideoParams.vpp.Out.FrameRateExtD > 0U)
+                                              ? static_cast<double>(m_VppVideoParams.vpp.Out.FrameRateExtN) /
+                                                    static_cast<double>(m_VppVideoParams.vpp.Out.FrameRateExtD)
+                                              : 0.0;
+            if ((m_Config.bVppEnableFullRateDI) && (inputFrameRate < 30.001))
             {
-                m_VppVideoParams.vpp.Out.FrameRateExtN *= 2;
+                m_VppVideoParams.vpp.Out.FrameRateExtN *= 2U;
             }
         }
     }
     else
     {
         // Disable DI
-        m_VppVideoParams.vpp.In.PicStruct  = MFX_PICSTRUCT_PROGRESSIVE;
+        m_VppVideoParams.vpp.In.PicStruct = MFX_PICSTRUCT_PROGRESSIVE;
         m_VppVideoParams.vpp.Out.PicStruct = MFX_PICSTRUCT_PROGRESSIVE;
     }
 
@@ -172,20 +175,20 @@ mfxStatus CQuickSyncVPP::Reset(const CQsConfig& config, MFXVideoSession* pVideoS
 
     // Do not use these algorithms
     mfxExtVPPDoNotUse dnu;
-    mfxU16 dnuCount = 0;
-    mfxU32 doNotUseAlgs[8]; // { MFX_EXTBUFF_VPP_DENOISE, MFX_EXTBUFF_VPP_DETAIL, MFX_EXTBUFF_VPP_PROCAMP };
+    mfxU16 dnuCount{0U};
+    std::array<mfxU32, 8U> doNotUseAlgs{};
     doNotUseAlgs[dnuCount++] = MFX_EXTBUFF_VPP_PROCAMP;
     dnu.Header.BufferId = MFX_EXTBUFF_VPP_DONOTUSE;
     dnu.Header.BufferSz = sizeof(mfxExtVPPDoNotUse);
-    dnu.AlgList = doNotUseAlgs;
+    dnu.AlgList = doNotUseAlgs.data();
 
     // Used algorithms
     mfxExtVPPDoUse du;
-    mfxU16 duCount = 0;
-    mfxU32 doUseAlgs[8];
+    mfxU16 duCount{0U};
+    std::array<mfxU32, 8U> doUseAlgs{};
     du.Header.BufferId = MFX_EXTBUFF_VPP_DOUSE;
     du.Header.BufferSz = sizeof(mfxExtVPPDoUse);
-    du.AlgList = doUseAlgs;
+    du.AlgList = doUseAlgs.data();
 
     // Detail
     mfxExtVPPDetail bufDetail;
@@ -193,9 +196,9 @@ mfxStatus CQuickSyncVPP::Reset(const CQsConfig& config, MFXVideoSession* pVideoS
     {
         bufDetail.Header.BufferId = MFX_EXTBUFF_VPP_DETAIL;
         bufDetail.Header.BufferSz = sizeof(mfxExtVPPDetail);
-        bufDetail.DetailFactor    = (mfxU16)min(100, m_Config.nVppDetailStrength);
-        doUseAlgs[duCount++]      = MFX_EXTBUFF_VPP_DETAIL;
-        extBuffers.push_back((mfxExtBuffer*)&bufDetail);
+        bufDetail.DetailFactor = static_cast<mfxU16>(min(100, m_Config.nVppDetailStrength));
+        doUseAlgs[duCount++] = MFX_EXTBUFF_VPP_DETAIL;
+        extBuffers.push_back(reinterpret_cast<mfxExtBuffer*>(&bufDetail));
     }
     else
     {
@@ -208,9 +211,9 @@ mfxStatus CQuickSyncVPP::Reset(const CQsConfig& config, MFXVideoSession* pVideoS
     {
         bufDenoise.Header.BufferId = MFX_EXTBUFF_VPP_DENOISE;
         bufDenoise.Header.BufferSz = sizeof(mfxExtVPPDenoise);
-        bufDenoise.DenoiseFactor   = (mfxU16)min(100, m_Config.nVppDenoiseStrength);
-        doUseAlgs[duCount++]       = MFX_EXTBUFF_VPP_DENOISE;
-        extBuffers.push_back((mfxExtBuffer*)&bufDenoise);
+        bufDenoise.DenoiseFactor = static_cast<mfxU16>(min(100, m_Config.nVppDenoiseStrength));
+        doUseAlgs[duCount++] = MFX_EXTBUFF_VPP_DENOISE;
+        extBuffers.push_back(reinterpret_cast<mfxExtBuffer*>(&bufDenoise));
     }
     else
     {
@@ -218,18 +221,24 @@ mfxStatus CQuickSyncVPP::Reset(const CQsConfig& config, MFXVideoSession* pVideoS
     }
 
     dnu.NumAlg = dnuCount;
-    du.NumAlg  = duCount;
+    du.NumAlg = duCount;
 
-    if (dnuCount > 0) extBuffers.push_back((mfxExtBuffer*)&dnu);
-    if (duCount > 0)  extBuffers.push_back((mfxExtBuffer*)&du);
+    if (dnuCount > 0U)
+    {
+        extBuffers.push_back(reinterpret_cast<mfxExtBuffer*>(&dnu));
+    }
+    if (duCount > 0U)
+    {
+        extBuffers.push_back(reinterpret_cast<mfxExtBuffer*>(&du));
+    }
 
-    m_VppVideoParams.NumExtParam = (mfxU16)extBuffers.size();
+    m_VppVideoParams.NumExtParam = static_cast<mfxU16>(extBuffers.size());
     m_VppVideoParams.ExtParam = &extBuffers.front();
 
     m_bNeedReset = false;
-    
+
     // Flush old frames
-    while (NULL != FlushFrame())
+    while (nullptr != FlushFrame())
     {
     }
 
@@ -252,10 +261,10 @@ mfxStatus CQuickSyncVPP::Reset(const CQsConfig& config, MFXVideoSession* pVideoS
             m_pVPP->Close();
             sts = m_pVPP->Init(&m_VppVideoParams);
         }
-        
+
         return sts;
     }
-    
+
     // Hard reset
     m_pVPP = new MFXVideoVPP(*pVideoSession);
 
@@ -269,36 +278,46 @@ mfxStatus CQuickSyncVPP::Reset(const CQsConfig& config, MFXVideoSession* pVideoS
 
 mfxStatus CQuickSyncVPP::Process(mfxFrameSurface1* pInSurface, mfxFrameSurface1*& pOutSurface)
 {
-    ASSERT(this != NULL);
     CQsAutoLock lock(&m_csLock);
-    mfxStatus sts, rc;
+    mfxStatus sts;
+    mfxStatus rc;
     mfxSyncPoint syncp;
 
     // Find available output surface
     pOutSurface = FindFreeSurface();
     MSDK_CHECK_POINTER(pOutSurface, MFX_ERR_NOT_ENOUGH_BUFFER);
 
-    mfxU16 picStructSave = (pInSurface != NULL) ? pInSurface->Info.PicStruct : 0;
-    mfxU16& inPicStruct  = (pInSurface != NULL) ? pInSurface->Info.PicStruct : picStructSave;
+    mfxU16 picStructSave = (pInSurface != nullptr) ? pInSurface->Info.PicStruct : 0U;
+    mfxU16& inPicStruct = (pInSurface != nullptr) ? pInSurface->Info.PicStruct : picStructSave;
 
     // Workaround: remove frame duplication flags, causes VPP to fail
     if (inPicStruct & MFX_PICSTRUCT_FRAME_DOUBLING)
+    {
         inPicStruct ^= MFX_PICSTRUCT_FRAME_DOUBLING;
+    }
     else if (inPicStruct & MFX_PICSTRUCT_FRAME_TRIPLING)
+    {
         inPicStruct ^= MFX_PICSTRUCT_FRAME_TRIPLING;
+    }
 
     // Force interlaced flags
-    if (m_Config.bVppEnableForcedDeinterlacing && pInSurface != NULL)
+    if ((m_Config.bVppEnableForcedDeinterlacing) && (pInSurface != nullptr))
     {
         // Frame is TFF
         if (inPicStruct & MFX_PICSTRUCT_FIELD_TFF)
+        {
             inPicStruct = MFX_PICSTRUCT_FIELD_TFF;
+        }
         // Frame is BFF
         else if (inPicStruct & MFX_PICSTRUCT_FIELD_BFF)
+        {
             inPicStruct = MFX_PICSTRUCT_FIELD_BFF;
+        }
         // Frame is progressive - override with default flag
-        else if (m_DefaultPicStruct != 0)
+        else if (m_DefaultPicStruct != 0U)
+        {
             inPicStruct = m_DefaultPicStruct;
+        }
         else
         {
             // Arbitrary choose TFF
@@ -308,8 +327,8 @@ mfxStatus CQuickSyncVPP::Process(mfxFrameSurface1* pInSurface, mfxFrameSurface1*
 
     // Workaround for DI bug - doesn't accept frame with MFX_PICSTRUCT_PROGRESSIVE flag
     if (m_Config.bVppEnableDeinterlacing)
-    {        
-        if (0 != (inPicStruct & MFX_PICSTRUCT_PROGRESSIVE) && inPicStruct != MFX_PICSTRUCT_PROGRESSIVE)
+    {
+        if ((0U != (inPicStruct & MFX_PICSTRUCT_PROGRESSIVE)) && (inPicStruct != MFX_PICSTRUCT_PROGRESSIVE))
         {
             inPicStruct ^= MFX_PICSTRUCT_PROGRESSIVE;
         }
@@ -318,7 +337,7 @@ mfxStatus CQuickSyncVPP::Process(mfxFrameSurface1* pInSurface, mfxFrameSurface1*
     // Call VPP
     do
     {
-        sts = m_pVPP->RunFrameVPPAsync(pInSurface, pOutSurface, NULL, &syncp);
+        sts = m_pVPP->RunFrameVPPAsync(pInSurface, pOutSurface, nullptr, &syncp);
 
         if (MFX_WRN_DEVICE_BUSY == sts)
         {
@@ -329,7 +348,7 @@ mfxStatus CQuickSyncVPP::Process(mfxFrameSurface1* pInSurface, mfxFrameSurface1*
 
     rc = sts;
 
-    if (sts >= 0 || MFX_ERR_MORE_SURFACE == sts)
+    if ((sts >= 0) || (MFX_ERR_MORE_SURFACE == sts))
     {
         // Wait for the asynch decoding to finish
         while (MFX_WRN_IN_EXECUTION == (sts = m_pVideoSession->SyncOperation(syncp, 0xFFFF)))
@@ -340,7 +359,7 @@ mfxStatus CQuickSyncVPP::Process(mfxFrameSurface1* pInSurface, mfxFrameSurface1*
         // Some error has occurred
         if (sts < 0)
         {
-            pOutSurface = NULL;
+            pOutSurface = nullptr;
             rc = sts;
         }
         else
@@ -349,9 +368,13 @@ mfxStatus CQuickSyncVPP::Process(mfxFrameSurface1* pInSurface, mfxFrameSurface1*
 
             // Restore frame doubling/trippling flags to output frame
             if (picStructSave & MFX_PICSTRUCT_FRAME_DOUBLING)
+            {
                 pOutSurface->Info.PicStruct ^= MFX_PICSTRUCT_FRAME_DOUBLING;
+            }
             else if (picStructSave & MFX_PICSTRUCT_FRAME_TRIPLING)
+            {
                 pOutSurface->Info.PicStruct ^= MFX_PICSTRUCT_FRAME_TRIPLING;
+            }
         }
     }
 
@@ -361,10 +384,9 @@ mfxStatus CQuickSyncVPP::Process(mfxFrameSurface1* pInSurface, mfxFrameSurface1*
 
 mfxFrameSurface1* CQuickSyncVPP::FindFreeSurface()
 {
-    ASSERT(this != NULL);
     CQsAutoLock lock(&m_csLock);
 
-    MSDK_CHECK_POINTER(m_pFrameSurfaces, NULL);
+    MSDK_CHECK_POINTER(m_pFrameSurfaces, nullptr);
 #ifdef _DEBUG
     static int s_SleepCount = 0;
 #endif
@@ -386,7 +408,7 @@ mfxFrameSurface1* CQuickSyncVPP::FindFreeSurface()
         Sleep(1);
     }
 
-    return NULL;
+    return nullptr;
 }
 
 mfxStatus CQuickSyncVPP::InitFrameAllocator()
@@ -394,20 +416,19 @@ mfxStatus CQuickSyncVPP::InitFrameAllocator()
     mfxStatus sts = MFX_ERR_NONE;
     MSDK_CHECK_POINTER(m_pFrameAllocator, MFX_ERR_NULL_PTR);
 
-    //Check if existing allocation is OK
-    if (m_pFrameSurfaces != NULL)
+    // Check if existing allocation is OK
+    if (m_pFrameSurfaces != nullptr)
     {
         const mfxFrameInfo& oldInfo = m_pFrameSurfaces[0].Info;
         const mfxFrameInfo& newInfo = m_VppVideoParams.vpp.In;
-        if (newInfo.Width == oldInfo.Width &&
-            newInfo.Height == oldInfo.Height && 
-            m_pFrameSurfaces[0].Data.Pitch == m_nPitch)
+        if ((newInfo.Width == oldInfo.Width) && (newInfo.Height == oldInfo.Height) &&
+            (m_pFrameSurfaces[0].Data.Pitch == m_nPitch))
         {
             goto done;
         }
     }
-    
-    mfxFrameAllocRequest  allocRequest[2];
+
+    mfxFrameAllocRequest allocRequest[2];
     MSDK_ZERO_VAR(allocRequest);
 
     sts = m_pVPP->QueryIOSurf(&m_VppVideoParams, allocRequest);
@@ -419,14 +440,13 @@ mfxStatus CQuickSyncVPP::InitFrameAllocator()
 
     // Decide memory type
     allocRequest[1].Type = MFX_MEMTYPE_EXTERNAL_FRAME | MFX_MEMTYPE_FROM_VPPOUT;
-    allocRequest[1].Type |= (m_bUseD3DAlloc) ?
-       MFX_MEMTYPE_VIDEO_MEMORY_PROCESSOR_TARGET : MFX_MEMTYPE_SYSTEM_MEMORY;
+    allocRequest[1].Type |= (m_bUseD3DAlloc) ? MFX_MEMTYPE_VIDEO_MEMORY_PROCESSOR_TARGET : MFX_MEMTYPE_SYSTEM_MEMORY;
 
     // Allocate frames with H aligned at 32 for both progressive and interlaced content
-    allocRequest[1].Info.Height = MSDK_ALIGN32(allocRequest[1].Info.Height); 
-    allocRequest[1].Info.Width = (mfxU16)m_nPitch;
+    allocRequest[1].Info.Height = MSDK_ALIGN32(allocRequest[1].Info.Height);
+    allocRequest[1].Info.Width = static_cast<mfxU16>(m_nPitch);
     allocRequest[1].NumFrameMin = allocRequest[1].NumFrameSuggested;
-    
+
     // Perform allocation call. result is saved in m_AllocResponse
     sts = m_pFrameAllocator->Alloc(m_pFrameAllocator->pthis, &allocRequest[1], &m_AllocResponse);
     MSDK_CHECK_RESULT_P_RET(sts, MFX_ERR_NONE);
@@ -437,18 +457,18 @@ mfxStatus CQuickSyncVPP::InitFrameAllocator()
     MSDK_CHECK_POINTER(m_pFrameSurfaces, MFX_ERR_MEMORY_ALLOC);
 
 done:
-    MSDK_ZERO_MEMORY((void*)&m_LockedSurfaces, sizeof(m_LockedSurfaces));
+    MSDK_ZERO_MEMORY(const_cast<LONG*>(m_LockedSurfaces), sizeof(m_LockedSurfaces));
     MSDK_ZERO_MEMORY(m_pFrameSurfaces, sizeof(mfxFrameSurface1) * m_nRequiredFramesNum);
 
     // Allocate decoder work & output surfaces
-    for (mfxU32 i = 0; i < m_nRequiredFramesNum; ++i)
+    for (mfxU32 i{0U}; i < m_nRequiredFramesNum; ++i)
     {
         // Copy frame info
-        memcpy(&(m_pFrameSurfaces[i].Info), &m_VppVideoParams.vpp.Out, sizeof(mfxFrameInfo));
+        std::memcpy(&(m_pFrameSurfaces[i].Info), &m_VppVideoParams.vpp.Out, sizeof(mfxFrameInfo));
 
         // Save pointer to allocator specific surface object (mid)
-        m_pFrameSurfaces[i].Data.MemId  = m_AllocResponse.mids[i];
-        m_pFrameSurfaces[i].Data.Pitch  = (mfxU16)m_nPitch;
+        m_pFrameSurfaces[i].Data.MemId = m_AllocResponse.mids[i];
+        m_pFrameSurfaces[i].Data.Pitch = static_cast<mfxU16>(m_nPitch);
     }
 
     return sts;
@@ -457,22 +477,24 @@ done:
 mfxStatus CQuickSyncVPP::FreeFrameAllocator()
 {
     mfxStatus sts = MFX_ERR_NONE;
-    if (m_pFrameAllocator && m_nRequiredFramesNum)
+    if ((m_pFrameAllocator != nullptr) && (m_nRequiredFramesNum != 0U))
     {
         sts = m_pFrameAllocator->Free(m_pFrameAllocator->pthis, &m_AllocResponse);
         MSDK_ZERO_VAR(m_AllocResponse);
     }
 
-    m_nRequiredFramesNum = 0;
+    m_nRequiredFramesNum = 0U;
     MSDK_SAFE_DELETE_ARRAY(m_pFrameSurfaces);
-    return MFX_ERR_NONE;
+    return sts;
 }
 
 void CQuickSyncVPP::EnableDI(bool bEnable)
 {
-    bEnable  = bEnable || m_Config.bVppEnableForcedDeinterlacing;
+    bEnable = bEnable || m_Config.bVppEnableForcedDeinterlacing;
     if (m_bEnableDI == bEnable)
+    {
         return;
+    }
 
     m_bEnableDI = bEnable;
     m_bNeedReset = true;
@@ -480,9 +502,9 @@ void CQuickSyncVPP::EnableDI(bool bEnable)
 
 mfxFrameSurface1* CQuickSyncVPP::FlushFrame()
 {
-    mfxFrameSurface1* pOutSurface = NULL;
+    mfxFrameSurface1* pOutSurface = nullptr;
 
     // Run VPP
-    mfxStatus sts = Process(NULL, pOutSurface);
-    return (MSDK_SUCCEEDED(sts) || MFX_ERR_MORE_SURFACE == sts) ? pOutSurface : NULL;
+    const mfxStatus sts = Process(nullptr, pOutSurface);
+    return ((MSDK_SUCCEEDED(sts)) || (MFX_ERR_MORE_SURFACE == sts)) ? pOutSurface : nullptr;
 }

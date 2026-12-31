@@ -1,10 +1,10 @@
 /*
  * Copyright (c) 2013, INTEL CORPORATION
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without modification,
  * are permitted provided that the following conditions are met:
- * 
+ *
  * Redistributions of source code must retain the above copyright notice,
  * this list of conditions and the following disclaimer.
  * Redistributions in binary form must reproduce the above copyright notice,
@@ -31,31 +31,31 @@
 #include "hw_device.h"
 
 /** Direct3D 9 device implementation.
-@note Can be initilized for only 1 or two 2 views. Handle to 
+@note Can be initilized for only 1 or two 2 views. Handle to
 MFX_HANDLE_GFXS3DCONTROL must be set prior if initializing for 2 views.
 
 @note Device always set D3DPRESENT_PARAMETERS::Windowed to TRUE.
 */
 class CD3D9Device : public CHWDevice
 {
-public:
-    CD3D9Device(IDirect3DDeviceManager9* pDeviceManager9);
+  public:
+    explicit CD3D9Device(IDirect3DDeviceManager9* pDeviceManager9);
     virtual ~CD3D9Device();
 
     virtual mfxStatus Init(int nAdapterNum);
     virtual mfxStatus Reset();
-    virtual mfxHDL    GetHandle(mfxHandleType type);
-    virtual void      Close();
-   
-protected:
-    virtual mfxStatus FillD3DPP(mfxHDL hWindow, D3DPRESENT_PARAMETERS &D3DPP);
+    [[nodiscard]] virtual mfxHDL GetHandle(mfxHandleType type);
+    virtual void Close();
+
+  protected:
+    virtual mfxStatus FillD3DPP(mfxHDL hWindow, D3DPRESENT_PARAMETERS& D3DPP);
     mfxStatus InitFromScratch(int nAdapterNum);
     mfxStatus InitFromRenderer(int nAdapterNum);
 
-private:
-    IDirect3D9Ex*               m_pD3D9;
-    IDirect3DDevice9*           m_pD3DD9;
-    IDirect3DDeviceManager9*    m_pDeviceManager9;
-    D3DPRESENT_PARAMETERS       m_D3DPP;
-    UINT                        m_ResetToken;
+  private:
+    IDirect3D9Ex* m_pD3D9;
+    IDirect3DDevice9* m_pD3DD9;
+    IDirect3DDeviceManager9* m_pDeviceManager9;
+    D3DPRESENT_PARAMETERS m_D3DPP;
+    UINT m_ResetToken;
 };

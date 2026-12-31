@@ -1,10 +1,10 @@
 /*
  * Copyright (c) 2013, INTEL CORPORATION
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without modification,
  * are permitted provided that the following conditions are met:
- * 
+ *
  * Redistributions of source code must retain the above copyright notice,
  * this list of conditions and the following disclaimer.
  * Redistributions in binary form must reproduce the above copyright notice,
@@ -31,8 +31,8 @@
 /// Base class for hw device
 class CHWDevice
 {
-public:
-    virtual ~CHWDevice(){}
+  public:
+    virtual ~CHWDevice() = default;
     /** Initializes device for requested processing.
     @param[in] nAdapterNum ID of adapter to use
     */
@@ -40,6 +40,6 @@ public:
     /// Reset device.
     virtual mfxStatus Reset() = 0;
     /// Get handle can be used for MFX session SetHandle calls
-    virtual mfxHDL GetHandle(mfxHandleType type) = 0;
-    virtual void   Close() = 0;
+    [[nodiscard]] virtual mfxHDL GetHandle(mfxHandleType type) = 0;
+    virtual void Close() = 0;
 };

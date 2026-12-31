@@ -1,10 +1,10 @@
 /*
  * Copyright (c) 2013, INTEL CORPORATION
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without modification,
  * are permitted provided that the following conditions are met:
- * 
+ *
  * Redistributions of source code must retain the above copyright notice,
  * this list of conditions and the following disclaimer.
  * Redistributions in binary form must reproduce the above copyright notice,
@@ -29,26 +29,37 @@
 #pragma once
 
 #include "d3d_allocator.h"
+#include "IQuickSyncDecoder.h"
+#include "QuickSync_defs.h"
+#include "QuickSyncUtils.h"
 #include "sysmem_allocator.h"
+
+#include <cstddef>
 
 class CQuickSyncVPP
 {
-public:
+  public:
     CQuickSyncVPP(bool bUseD3dAlloc, MFXFrameAllocator* pFrameAllocator);
     virtual ~CQuickSyncVPP();
     mfxStatus Reset(const CQsConfig& config, MFXVideoSession* pVideoSession, mfxFrameSurface1* pSurface);
-    void Reset() { ASSERT(this != NULL); m_bNeedReset = true; }
-    bool NeedReset() { return m_bNeedReset; }
+    void Reset()
+    {
+        m_bNeedReset = true;
+    }
+    [[nodiscard]] bool NeedReset() noexcept { return m_bNeedReset; }
     mfxStatus Process(mfxFrameSurface1* pInSurface, mfxFrameSurface1*& pOutSurface);
     mfxFrameSurface1* FlushFrame();
     mfxFrameSurface1* FindFreeSurface();
     void EnableDI(bool bEnable);
     __forceinline void LockSurface(mfxFrameSurface1* pSurface)
     {
-        ASSERT(pSurface != NULL);
-        if (NULL == pSurface) return;
+        ASSERT(pSurface != nullptr);
+        if (nullptr == pSurface)
+        {
+            return;
+        }
 
-        size_t i = pSurface - m_pFrameSurfaces;
+        const std::size_t i = static_cast<std::size_t>(pSurface - m_pFrameSurfaces);
         ASSERT(i < m_nRequiredFramesNum);
 
         if (i < m_nRequiredFramesNum)
@@ -59,11 +70,13 @@ public:
 
     __forceinline void UnlockSurface(mfxFrameSurface1* pSurface)
     {
-        ASSERT(pSurface != NULL);
-        if (NULL == pSurface) return;
+        ASSERT(pSurface != nullptr);
+        if (nullptr == pSurface)
+        {
+            return;
+        }
 
-        size_t i = pSurface - m_pFrameSurfaces;
-        ASSERT(i < m_nRequiredFramesNum);
+        const std::size_t i = static_cast<std::size_t>(pSurface - m_pFrameSurfaces);
 
         if (i < m_nRequiredFramesNum)
         {
@@ -74,40 +87,43 @@ public:
 
     __forceinline bool IsSurfaceLocked(mfxFrameSurface1* pSurface)
     {
-        ASSERT(pSurface != NULL);
-        if (NULL == pSurface) return true;
+        ASSERT(pSurface != nullptr);
+        if (nullptr == pSurface)
+        {
+            return true;
+        }
 
-        size_t i = pSurface - m_pFrameSurfaces;
+        const std::size_t i = static_cast<std::size_t>(pSurface - m_pFrameSurfaces);
         ASSERT(i < m_nRequiredFramesNum);
-        return (i < m_nRequiredFramesNum) ? (m_LockedSurfaces[i] > 0 || pSurface->Data.Locked > 0) : true;
+        return (i < m_nRequiredFramesNum) ? ((m_LockedSurfaces[i] > 0) || (pSurface->Data.Locked > 0)) : true;
     }
 
-protected:
+  protected:
     void Close();
     mfxStatus InitFrameAllocator();
     mfxStatus FreeFrameAllocator();
 
-    MFXVideoVPP*     m_pVPP;
-    mfxVideoParam    m_VppVideoParams;
+    MFXVideoVPP* m_pVPP;
+    mfxVideoParam m_VppVideoParams;
 
     MFXVideoSession* m_pVideoSession;
-    mfxVersion       m_ApiVersion;
-    CQsConfig        m_Config;
-    mfxU32           m_nPitch;
-    bool             m_bNeedReset;
-    bool             m_bEnableDI;
-    mfxU16           m_DefaultPicStruct;
+    mfxVersion m_ApiVersion;
+    CQsConfig m_Config;
+    mfxU32 m_nPitch;
+    bool m_bNeedReset;
+    bool m_bEnableDI;
+    mfxU16 m_DefaultPicStruct;
 
     // Allocator
-    MFXFrameAllocator*    m_pFrameAllocator;
-    mfxFrameSurface1*     m_pFrameSurfaces;
+    MFXFrameAllocator* m_pFrameAllocator;
+    mfxFrameSurface1* m_pFrameSurfaces;
     mfxFrameAllocResponse m_AllocResponse;
-    mfxU16                m_nRequiredFramesNum;
-    bool                  m_bUseD3DAlloc;
-    volatile LONG         m_LockedSurfaces[MSDK_MAX_SURFACES];
+    mfxU16 m_nRequiredFramesNum;
+    bool m_bUseD3DAlloc;
+    volatile LONG m_LockedSurfaces[MSDK_MAX_SURFACES];
 
-    CQsLock  m_csLock;
+    CQsLock m_csLock;
 
-private:
-   DISALLOW_COPY_AND_ASSIGN(CQuickSyncVPP);
+  private:
+    DISALLOW_COPY_AND_ASSIGN(CQuickSyncVPP);
 };
