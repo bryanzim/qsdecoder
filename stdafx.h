@@ -37,8 +37,24 @@
 #if MFX_D3D11_SUPPORT
     #include <dxgi1_2.h>
 #endif
-// Intel Media SDK
+// Intel Media SDK / oneVPL
+#if defined(QS_USE_ONEVPL)
+#include <vpl/mfxvideo++.h>
+// oneVPL removed the legacy buffer allocator interface. The decoder still
+// uses this layout internally for system-memory frame storage.
+MFX_PACK_BEGIN_STRUCT_W_PTR()
+typedef struct {
+    mfxU32      reserved[4];
+    mfxHDL      pthis;
+    mfxStatus  (MFX_CDECL *Alloc)    (mfxHDL pthis, mfxU32 nbytes, mfxU16 type, mfxMemId *mid);
+    mfxStatus  (MFX_CDECL *Lock)     (mfxHDL pthis, mfxMemId mid, mfxU8 **ptr);
+    mfxStatus  (MFX_CDECL *Unlock)   (mfxHDL pthis, mfxMemId mid);
+    mfxStatus  (MFX_CDECL *Free)     (mfxHDL pthis, mfxMemId mid);
+} mfxBufferAllocator;
+MFX_PACK_END()
+#else
 #include <mfxvideo++.h>
+#endif
 
 // STL
 #include <list>

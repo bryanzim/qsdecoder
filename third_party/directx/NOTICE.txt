@@ -1,0 +1,7 @@
+Direct3D, DXGI, and DXVA headers copied from the Windows SDK 10.0.28000.3231.
+
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+These headers remain subject to the Microsoft Windows SDK license terms.
+The decoder still links against the installed Windows SDK import libraries
+(d3d9.lib, d3d11.lib, dxgi.lib, dxva2.lib).

@@ -10,12 +10,17 @@ if(NOT MSVC)
     message(FATAL_ERROR "IntelQuickSyncDecoder requires MSVC or clang-cl.")
 endif()
 
+set(QS_MEDIA_API "VPL" CACHE STRING "Media API backend: VPL (oneVPL 2.18.0) or MSDK (Media SDK 23.2.2)")
+set_property(CACHE QS_MEDIA_API PROPERTY STRINGS VPL MSDK)
+
+if(NOT (QS_MEDIA_API STREQUAL "VPL" OR QS_MEDIA_API STREQUAL "MSDK"))
+    message(FATAL_ERROR "QS_MEDIA_API must be VPL or MSDK.")
+endif()
+
 if(CMAKE_SIZEOF_VOID_P EQUAL 8)
     set(QS_ARCH "x64")
-    set(QS_MSDK_LIB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/MSDK/lib/x64")
 else()
     set(QS_ARCH "x86")
-    set(QS_MSDK_LIB_DIR "${CMAKE_CURRENT_SOURCE_DIR}/MSDK/lib/win32")
 endif()
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -24,7 +29,9 @@ else()
     set(QS_COMPILER "MSVC")
 endif()
 
-message(STATUS "Building IntelQuickSyncDecoder with ${QS_COMPILER} for ${QS_ARCH}")
+message(STATUS "Building IntelQuickSyncDecoder with ${QS_COMPILER} for ${QS_ARCH} using ${QS_MEDIA_API}")
+
+set(QS_DIRECTX_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/directx/include")
 
 set(CMAKE_CXX_STANDARD 11)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,6 +40,31 @@ set(CMAKE_CXX_EXTENSIONS ON)
 # Match the Visual Studio project: /MDd in Debug, /MT otherwise.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "$<IF:$<CONFIG:Debug>,MultiThreadedDebugDLL,MultiThreaded>")
 set(CMAKE_MSVC_DEBUG_INFORMATION_FORMAT "$<$<CONFIG:Debug,Release,RelWithDebInfo,MinSizeRel>:ProgramDatabase>")
+
+if(QS_MEDIA_API STREQUAL "MSDK")
+    add_subdirectory(MSDK)
+else()
+    set(BUILD_SHARED_LIBS OFF CACHE BOOL "Build shared instead of static libraries." FORCE)
+    set(BUILD_TESTS OFF CACHE BOOL "Build tests." FORCE)
+    set(BUILD_EXAMPLES OFF CACHE BOOL "Build examples when building dev package." FORCE)
+    set(BUILD_EXPERIMENTAL ON CACHE BOOL "Build dispatcher with EXPERIMENTAL APIs." FORCE)
+    set(INSTALL_DEV OFF CACHE BOOL "Install files that are only needed for development." FORCE)
+    set(INSTALL_LIB OFF CACHE BOOL "Install dispatcher library." FORCE)
+    set(INSTALL_EXAMPLES OFF CACHE BOOL "Install example source code and content." FORCE)
+
+    set(_QS_SAVED_DEBUG_POSTFIX "${CMAKE_DEBUG_POSTFIX}")
+    add_subdirectory(third_party/libvpl EXCLUDE_FROM_ALL)
+    set(CMAKE_DEBUG_POSTFIX "${_QS_SAVED_DEBUG_POSTFIX}")
+
+    if(TARGET VPL)
+        set_target_properties(VPL PROPERTIES
+            CXX_STANDARD 14
+            CXX_STANDARD_REQUIRED ON
+            CXX_EXTENSIONS ON
+        )
+        target_include_directories(VPL BEFORE PRIVATE "${QS_DIRECTX_INCLUDE_DIR}")
+    endif()
+endif()
 
 add_library(IntelQuickSyncDecoder SHARED
     base_alllocator.cpp
@@ -74,10 +106,31 @@ add_library(IntelQuickSyncDecoder SHARED
 )
 
 target_include_directories(IntelQuickSyncDecoder
+    BEFORE
     PRIVATE
+        "${QS_DIRECTX_INCLUDE_DIR}"
         "${CMAKE_CURRENT_SOURCE_DIR}"
-        "${CMAKE_CURRENT_SOURCE_DIR}/MSDK/include"
 )
+
+if(QS_MEDIA_API STREQUAL "MSDK")
+    target_include_directories(IntelQuickSyncDecoder
+        PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/MSDK/include"
+    )
+    target_link_libraries(IntelQuickSyncDecoder PRIVATE libmfx)
+else()
+    target_include_directories(IntelQuickSyncDecoder
+        PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libvpl/api"
+            "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libvpl/api/vpl"
+    )
+    target_compile_definitions(IntelQuickSyncDecoder
+        PRIVATE
+            QS_USE_ONEVPL
+            MFX_DEPRECATED_OFF
+    )
+    target_link_libraries(IntelQuickSyncDecoder PRIVATE VPL)
+endif()
 
 target_compile_definitions(IntelQuickSyncDecoder
     PRIVATE
@@ -119,8 +172,6 @@ target_link_libraries(IntelQuickSyncDecoder
         strmiids
         d3d11
         dxgi
-        $<$<CONFIG:Debug>:${QS_MSDK_LIB_DIR}/libmfx_d.lib>
-        $<$<NOT:$<CONFIG:Debug>>:${QS_MSDK_LIB_DIR}/libmfx.lib>
 )
 
 target_link_options(IntelQuickSyncDecoder
@@ -137,6 +188,7 @@ target_link_options(IntelQuickSyncDecoder
 set_target_properties(IntelQuickSyncDecoder PROPERTIES
     OUTPUT_NAME "IntelQuickSyncDecoder"
     PDB_NAME "IntelQuickSyncDecoder"
+    DEBUG_POSTFIX ""
 )
 
 source_group("Source Files" FILES

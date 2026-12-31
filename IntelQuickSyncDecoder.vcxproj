@@ -135,7 +135,7 @@
       </DisableSpecificWarnings>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
       <MinimalRebuild>false</MinimalRebuild>
-      <AdditionalIncludeDirectories>MSDK\include</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>third_party\directx\include;MSDK\include</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
     </ClCompile>
     <Link>
@@ -164,7 +164,7 @@
       <MinimalRebuild>false</MinimalRebuild>
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
       <FunctionLevelLinking>true</FunctionLevelLinking>
-      <AdditionalIncludeDirectories>MSDK\include</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>third_party\directx\include;MSDK\include</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -186,7 +186,7 @@
       <DisableSpecificWarnings>
       </DisableSpecificWarnings>
       <WarningLevel>Level4</WarningLevel>
-      <AdditionalIncludeDirectories>MSDK\include</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>third_party\directx\include;MSDK\include</AdditionalIncludeDirectories>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <Optimization>Full</Optimization>
       <FunctionLevelLinking>true</FunctionLevelLinking>
@@ -226,7 +226,7 @@
       <DisableSpecificWarnings>
       </DisableSpecificWarnings>
       <WarningLevel>Level4</WarningLevel>
-      <AdditionalIncludeDirectories>MSDK\include</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>third_party\directx\include;MSDK\include</AdditionalIncludeDirectories>
       <Optimization>Full</Optimization>
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
