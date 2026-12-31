@@ -253,7 +253,7 @@ mfxStatus CQuickSyncDecoder::FreeFrameAllocator()
 
     m_nRequiredFramesNum = 0U;
     MSDK_SAFE_DELETE_ARRAY(m_pFrameSurfaces);
-    return MFX_ERR_NONE;
+    return sts;
 }
 
 mfxStatus CQuickSyncDecoder::InternalReset(mfxVideoParam* pVideoParams, mfxU32 nPitch, bool bInited)
@@ -367,8 +367,11 @@ mfxStatus CQuickSyncDecoder::Decode(mfxBitstream* pBS, mfxFrameSurface1*& pOutSu
         }
         else if (MFX_WRN_DEVICE_BUSY == sts)
         {
+#ifdef _DEBUG
             static int s_BusyCount = 0;
-            MSDK_TRACE("QsDecoder: MFX_WRN_DEVICE_BUSY (%i)\n", ++s_BusyCount);
+            ++s_BusyCount;
+            MSDK_TRACE("QsDecoder: MFX_WRN_DEVICE_BUSY (%i)\n", s_BusyCount);
+#endif
             Sleep(1);
         }
     } while ((MFX_WRN_DEVICE_BUSY == sts) || (MFX_ERR_MORE_SURFACE == sts));

@@ -44,7 +44,6 @@ class CQuickSyncVPP
     mfxStatus Reset(const CQsConfig& config, MFXVideoSession* pVideoSession, mfxFrameSurface1* pSurface);
     void Reset()
     {
-        ASSERT(this != nullptr);
         m_bNeedReset = true;
     }
     [[nodiscard]] bool NeedReset() noexcept { return m_bNeedReset; }

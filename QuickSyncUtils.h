@@ -105,12 +105,10 @@ class CQsLock
     // the CQsAutoLock/CQsAutoUnlock classes
     __forceinline void Lock()
     {
-        ASSERT(this != nullptr);
         EnterCriticalSection(&m_CritSec);
     }
     __forceinline void Unlock()
     {
-        ASSERT(this != nullptr);
         LeaveCriticalSection(&m_CritSec);
     }
 

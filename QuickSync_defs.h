@@ -154,7 +154,7 @@
 #ifdef VERBOSE
 #define MSDK_VTRACE MSDK_TRACE
 #else
-#define MSDK_VTRACE
+#define MSDK_VTRACE(_format, ...)
 #endif
 #else
 #define MSDK_TRACE(_format, ...)

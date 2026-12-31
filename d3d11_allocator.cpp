@@ -125,8 +125,8 @@ mfxStatus D3D11FrameAllocator::LockFrame(mfxMemId mid, mfxFrameData* ptr)
 {
     HRESULT hRes = S_OK;
 
-    D3D11_TEXTURE2D_DESC desc = {0};
-    D3D11_MAPPED_SUBRESOURCE lockedRect = {0};
+    D3D11_TEXTURE2D_DESC desc{};
+    D3D11_MAPPED_SUBRESOURCE lockedRect{};
 
     // check that texture exists
     TextureSubResource sr = GetResourceFromMid(mid);
@@ -295,7 +295,7 @@ mfxStatus D3D11FrameAllocator::AllocImpl(mfxFrameAllocRequest* request, mfxFrame
 
     TextureResource newTexture;
 
-    D3D11_TEXTURE2D_DESC desc = {0};
+    D3D11_TEXTURE2D_DESC desc{};
 
     desc.Width = request->Info.Width;
     desc.Height = request->Info.Height;

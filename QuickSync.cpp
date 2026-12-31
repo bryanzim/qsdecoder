@@ -109,11 +109,22 @@ CQuickSync::CQuickSync()
 
     //    m_Config.bDropDuplicateFrames = true;
 
-    DWORD dwVersion = GetVersion();
-    DWORD dwMajorVersion = static_cast<DWORD>(LOBYTE(LOWORD(dwVersion)));
-    DWORD dwMinorVersion = static_cast<DWORD>(HIBYTE(LOWORD(dwVersion)));
+    OSVERSIONINFOW osVersion{};
+    osVersion.dwOSVersionInfoSize = sizeof(osVersion);
+    const HMODULE ntdll = ::GetModuleHandleW(L"ntdll.dll");
+    using RtlGetVersionFn = LONG(WINAPI*)(OSVERSIONINFOW*);
+    const RtlGetVersionFn rtlGetVersion =
+        (ntdll != nullptr) ? reinterpret_cast<RtlGetVersionFn>(::GetProcAddress(ntdll, "RtlGetVersion")) : nullptr;
+    if ((rtlGetVersion == nullptr) || (rtlGetVersion(&osVersion) != 0))
+    {
+        sts = MFX_ERR_UNSUPPORTED;
+        return;
+    }
+
+    const DWORD dwMajorVersion = osVersion.dwMajorVersion;
+    const DWORD dwMinorVersion = osVersion.dwMinorVersion;
     // No QS support for Windows version older than Vista
-    if (dwMajorVersion < 6)
+    if (dwMajorVersion < 6U)
     {
         sts = MFX_ERR_UNSUPPORTED;
         return;
@@ -445,7 +456,7 @@ HRESULT CQuickSync::InitDecoder(const AM_MEDIA_TYPE* mtIn, FOURCC fourCC)
     VIDEOINFOHEADER2* vih2 = nullptr;
     mfxStatus sts = MFX_ERR_NONE;
     mfxInfoMFX& mfx = m_DecVideoParams.mfx;
-    HRESULT hr;
+    HRESULT hr = S_OK;
     MSDK_CHECK_POINTER(mtIn, E_POINTER);
     MSDK_CHECK_POINTER(mtIn->pbFormat, E_UNEXPECTED);
     bool bIsFields = false;
@@ -459,6 +470,16 @@ HRESULT CQuickSync::InitDecoder(const AM_MEDIA_TYPE* mtIn, FOURCC fourCC)
     // Delete frame constructor from previous run
     MSDK_SAFE_DELETE(m_pFrameConstructor);
     hr = DecodeHeader(mtIn, fourCC, m_pFrameConstructor, vih2, nSampleSize, nVideoInfoSize, m_DecVideoParams);
+    if (FAILED(hr))
+    {
+        MSDK_SAFE_DELETE(m_pFrameConstructor);
+        if (vih2 != nullptr)
+        {
+            delete[] reinterpret_cast<mfxU8*>(vih2);
+            vih2 = nullptr;
+        }
+        return hr;
+    }
 
     // Setup frame rate from either the media type or the decoded header
     bIsFields =
@@ -1428,8 +1449,8 @@ void CQuickSync::CopyFrame(mfxFrameSurface1* pSurface, QsFrameData& outFrameData
 
     if ((m_pDecoder->IsD3D11Alloc()) || (!m_pDecoder->IsD3DAlloc()))
     {
-        outFrameData.y = frameData.Y + (pSurface->Info.CropY * pitch), height * pitch;
-        outFrameData.u = frameData.CbCr + (pSurface->Info.CropY * pitch), pitch * height / 2;
+        outFrameData.y = frameData.Y + (pSurface->Info.CropY * pitch);
+        outFrameData.u = frameData.CbCr + (pSurface->Info.CropY * pitch);
         outFrameData.v = 0;
         outFrameData.a = 0;
 

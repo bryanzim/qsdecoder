@@ -95,7 +95,7 @@ class CDecTimeManager
 
     [[nodiscard]] bool IsValidTimeStamp(REFERENCE_TIME rtTime)
     {
-        return (Enabled()) ? (rtTime != MFX_TIME_STAMP_INVALID) : (rtTime != INVALID_REFTIME);
+        return (Enabled()) ? (static_cast<mfxU64>(rtTime) != MFX_TIME_STAMP_INVALID) : (rtTime != INVALID_REFTIME);
     }
 
     [[nodiscard]] mfxU64 ConvertReferenceTime2MFXTime(REFERENCE_TIME rtTime)

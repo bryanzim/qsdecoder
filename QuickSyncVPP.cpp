@@ -60,7 +60,6 @@ CQuickSyncVPP::CQuickSyncVPP(bool bUseD3dAlloc, MFXFrameAllocator* pFrameAllocat
 
 CQuickSyncVPP::~CQuickSyncVPP()
 {
-    ASSERT(this != nullptr);
     CQsAutoLock lock(&m_csLock);
     Close();
     MSDK_TRACE("QsVPP: VPP destroyed\n");
@@ -85,7 +84,6 @@ mfxStatus CQuickSyncVPP::Reset(const CQsConfig& config, MFXVideoSession* pVideoS
 {
     MSDK_TRACE("QsVPP: VPP reset\n");
 
-    ASSERT(this != nullptr);
     CQsAutoLock lock(&m_csLock);
 
     if (!config.bEnableVideoProcessing)
@@ -280,7 +278,6 @@ mfxStatus CQuickSyncVPP::Reset(const CQsConfig& config, MFXVideoSession* pVideoS
 
 mfxStatus CQuickSyncVPP::Process(mfxFrameSurface1* pInSurface, mfxFrameSurface1*& pOutSurface)
 {
-    ASSERT(this != nullptr);
     CQsAutoLock lock(&m_csLock);
     mfxStatus sts;
     mfxStatus rc;
@@ -387,7 +384,6 @@ mfxStatus CQuickSyncVPP::Process(mfxFrameSurface1* pInSurface, mfxFrameSurface1*
 
 mfxFrameSurface1* CQuickSyncVPP::FindFreeSurface()
 {
-    ASSERT(this != nullptr);
     CQsAutoLock lock(&m_csLock);
 
     MSDK_CHECK_POINTER(m_pFrameSurfaces, nullptr);
@@ -489,7 +485,7 @@ mfxStatus CQuickSyncVPP::FreeFrameAllocator()
 
     m_nRequiredFramesNum = 0U;
     MSDK_SAFE_DELETE_ARRAY(m_pFrameSurfaces);
-    return MFX_ERR_NONE;
+    return sts;
 }
 
 void CQuickSyncVPP::EnableDI(bool bEnable)

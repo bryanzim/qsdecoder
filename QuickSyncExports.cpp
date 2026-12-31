@@ -87,7 +87,7 @@ void __stdcall getVersion(char* ver, const char** license)
 
 DWORD __stdcall check()
 {
-    mfxVersion apiVersion = {1, 1};
+    mfxVersion apiVersion{{1, 1}};
     MFXVideoSession* pSession = new MFXVideoSession;
     mfxIMPL impl = MFX_IMPL_AUTO_ANY | MFX_IMPL_VIA_ANY;
     mfxStatus sts = pSession->Init(impl, &apiVersion);

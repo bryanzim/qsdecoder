@@ -137,7 +137,7 @@ H264_NAL_RC H264_NaluIterator::Next()
 
     // Get NALU metadata
     m_Nal.data = m_pBuffer[m_NalDataPos];
-    const bool isValid = (m_Nal.forbidden_bit == 0U) && IS_VALID_NALU(m_Nal.nal_unit_type);
+    const bool isValid = (m_Nal.forbidden_bit == 0U) && IS_VALID_NALU(static_cast<unsigned>(m_Nal.nal_unit_type));
 
     if (isPartial && isValid)
     {

@@ -545,7 +545,7 @@ int GetMSDKAdapterNumber(mfxSession session)
         mfxSession auxSession;
         std::memset(&auxSession, 0, sizeof(auxSession));
 
-        mfxVersion ver = {1, 1}; // minimum API version which supports multiple devices
+        mfxVersion ver{{1, 1}}; // minimum API version which supports multiple devices
         MFXInit(MFX_IMPL_HARDWARE_ANY, &ver, &auxSession);
         MFXQueryIMPL(auxSession, &impl);
         MFXClose(auxSession);
