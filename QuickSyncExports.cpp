@@ -1,10 +1,10 @@
 /*
  * Copyright (c) 2013, INTEL CORPORATION
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without modification,
  * are permitted provided that the following conditions are met:
- * 
+ *
  * Redistributions of source code must retain the above copyright notice,
  * this list of conditions and the following disclaimer.
  * Redistributions in binary form must reproduce the above copyright notice,
@@ -27,44 +27,45 @@
  */
 
 #include "stdafx.h"
+
 #include "IQuickSyncDecoder.h"
-#include "QuickSync_defs.h"
-#include "QuickSyncUtils.h"
-#include "TimeManager.h"
-#include "QuickSyncDecoder.h"
-#include "QuickSyncVPP.h"
 #include "QuickSync.h"
+#include "QuickSync_defs.h"
+#include "QuickSyncDecoder.h"
+#include "QuickSyncUtils.h"
+#include "QuickSyncVPP.h"
+#include "TimeManager.h"
 
 #ifdef __INTEL_COMPILER
-#   if __INTEL_COMPILER >= 1300
-#       define COMPILER "ICL 13"
-#   elif __INTEL_COMPILER >= 1200
-#       define COMPILER "ICL 12"
-#   elif __INTEL_COMPILER >= 1100
-#       define COMPILER "ICL 11"
-#   elif __INTEL_COMPILER >= 1000
-#       define COMPILER "ICL 10"
-#   else
-#       define COMPILER "ICL"
-#   endif
-#elif defined(_MSC_VER)
-#   if _MSC_VER==1700
-#       define COMPILER "MSVC 2012"
-#   elif _MSC_VER==1600
-#       define COMPILER "MSVC 2010"
-#   elif _MSC_VER==1500
-#       define COMPILER "MSVC 2008"
-#   else    
-#       define COMPILER "MSVC"
-#   endif
+#if __INTEL_COMPILER >= 1300
+#define COMPILER "ICL 13"
+#elif __INTEL_COMPILER >= 1200
+#define COMPILER "ICL 12"
+#elif __INTEL_COMPILER >= 1100
+#define COMPILER "ICL 11"
+#elif __INTEL_COMPILER >= 1000
+#define COMPILER "ICL 10"
 #else
-#   define COMPILER "Unknown and not supported compiler"
+#define COMPILER "ICL"
+#endif
+#elif defined(_MSC_VER)
+#if _MSC_VER == 1700
+#define COMPILER "MSVC 2012"
+#elif _MSC_VER == 1600
+#define COMPILER "MSVC 2010"
+#elif _MSC_VER == 1500
+#define COMPILER "MSVC 2008"
+#else
+#define COMPILER "MSVC"
+#endif
+#else
+#define COMPILER "Unknown and not supported compiler"
 #endif
 
 #ifndef _M_X64
-#   define ARCH "x86"
+#define ARCH "x86"
 #else
-#   define ARCH "x64"
+#define ARCH "x64"
 #endif
 
 IQuickSyncDecoder* __stdcall createQuickSync()
@@ -74,7 +75,7 @@ IQuickSyncDecoder* __stdcall createQuickSync()
 
 void __stdcall destroyQuickSync(IQuickSyncDecoder* p)
 {
-    delete (CQuickSync*)(p);
+    delete reinterpret_cast<CQuickSync*>(p);
 }
 
 void __stdcall getVersion(char* ver, const char** license)

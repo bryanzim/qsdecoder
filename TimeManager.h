@@ -1,10 +1,10 @@
 /*
  * Copyright (c) 2013, INTEL CORPORATION
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without modification,
  * are permitted provided that the following conditions are met:
- * 
+ *
  * Redistributions of source code must retain the above copyright notice,
  * this list of conditions and the following disclaimer.
  * Redistributions in binary form must reproduce the above copyright notice,
@@ -28,16 +28,24 @@
 
 #pragma once
 
+#include "QuickSync_defs.h"
+
+#include <cstddef>
+#include <deque>
+#include <set>
+#include <vector>
+
 #define MFX_TIME_STAMP_FREQUENCY 90000L
-#define MFX_TIME_STAMP_INVALID   (mfxU64)(-1)
-#define MFX_TIME_STAMP_MAX       ((mfxI64)100000 * (mfxI64)MFX_TIME_STAMP_FREQUENCY)
-#define INVALID_REFTIME          _I64_MIN
-#define MAX_FRAME_RATE           125
+#define MFX_TIME_STAMP_INVALID static_cast<mfxU64>(-1)
+#define MFX_TIME_STAMP_MAX (static_cast<mfxI64>(100000) * static_cast<mfxI64>(MFX_TIME_STAMP_FREQUENCY))
+#define INVALID_REFTIME _I64_MIN
+#define MAX_FRAME_RATE 125
 
 struct TTimeStampInfo
 {
-    TTimeStampInfo(int _id = 0, REFERENCE_TIME _rtStart = 0) :
-        id(_id), rtStart(_rtStart)
+    explicit TTimeStampInfo(int _id = 0, REFERENCE_TIME _rtStart = 0)
+        : id(_id)
+        , rtStart(_rtStart)
     {
     }
 
@@ -45,98 +53,115 @@ struct TTimeStampInfo
     REFERENCE_TIME rtStart;
 };
 
-typedef std::deque<TTimeStampInfo> TTimeStampQueue;
-typedef std::multiset<REFERENCE_TIME> TSortedTimeStamps;
-typedef std::vector<mfxFrameSurface1*> TFrameVector;
+using TTimeStampQueue = std::deque<TTimeStampInfo>;
+using TSortedTimeStamps = std::multiset<REFERENCE_TIME>;
+using TFrameVector = std::vector<mfxFrameSurface1*>;
 
 class CDecTimeManager
 {
-public:
-    CDecTimeManager(bool bEnableIvtc = true) : m_dOrigFrameRate(0), m_dFrameRate(0), m_bIvtc(false), m_bEnableIvtc(bEnableIvtc), m_bEnabled(true)
+  public:
+    explicit CDecTimeManager(bool bEnableIvtc = true)
+        : m_bEnabled{true}
+        , m_dOrigFrameRate{0.0}
+        , m_dFrameRate{0.0}
+        , m_bIvtc{false}
+        , m_bEnableIvtc(bEnableIvtc)
     {
         Reset();
     }
 
-    double  GetFrameRate() { return m_dFrameRate; }
-    void    SetFrameRate(double frameRate, bool bIsFields)
+    [[nodiscard]] double GetFrameRate() noexcept { return m_dFrameRate; }
+    void SetFrameRate(double frameRate, bool bIsFields)
     {
         m_bIsSampleInFields = bIsFields;
         // Check for invalid values
-        if (frameRate < 1 || frameRate > MAX_FRAME_RATE)
+        if ((frameRate < 1.0) || (frameRate > static_cast<double>(MAX_FRAME_RATE)))
         {
-            m_dFrameRate = 0;
+            m_dFrameRate = 0.0;
         }
         else
         {
-            m_dFrameRate = (bIsFields && frameRate < 30.0) ? (frameRate / 2) : frameRate;
+            m_dFrameRate = (bIsFields && (frameRate < 30.0)) ? (frameRate / 2.0) : frameRate;
         }
         m_dOrigFrameRate = m_dFrameRate;
-        MSDK_TRACE("QsDecoder: frame rate is %0.2f\n", (float)(m_dFrameRate));
+        MSDK_TRACE("QsDecoder: frame rate is %0.2f\n", static_cast<float>(m_dFrameRate));
     }
 
-    bool& Enabled() { return m_bEnabled; }
+    bool& Enabled() noexcept { return m_bEnabled; }
     void Reset();
     void SetInverseTelecine(bool bIvtc);
-    inline bool GetInverseTelecine() { return Enabled() && m_bIvtc; }
-    inline bool HasValidFrameRate() { return m_bValidFrameRate || m_dFrameRate == 0; }
+    [[nodiscard]] bool GetInverseTelecine() noexcept { return Enabled() && m_bIvtc; }
+    [[nodiscard]] bool HasValidFrameRate() noexcept { return m_bValidFrameRate || (m_dFrameRate == 0.0); }
 
-    bool IsValidTimeStamp(REFERENCE_TIME rtTime)
+    [[nodiscard]] bool IsValidTimeStamp(REFERENCE_TIME rtTime)
     {
-        return (Enabled()) ? rtTime != MFX_TIME_STAMP_INVALID : rtTime != INVALID_REFTIME;
+        return (Enabled()) ? (rtTime != MFX_TIME_STAMP_INVALID) : (rtTime != INVALID_REFTIME);
     }
 
-    mfxU64 ConvertReferenceTime2MFXTime(REFERENCE_TIME rtTime)
+    [[nodiscard]] mfxU64 ConvertReferenceTime2MFXTime(REFERENCE_TIME rtTime)
     {
-        if (!Enabled()) return (mfxU64)rtTime;
+        if (!Enabled())
+        {
+            return static_cast<mfxU64>(rtTime);
+        }
 
-        if (-1e7 == rtTime || INVALID_REFTIME == rtTime)
+        if ((-1e7 == rtTime) || (INVALID_REFTIME == rtTime))
+        {
             return MFX_TIME_STAMP_INVALID;
+        }
 
-        return (mfxU64)(((double)rtTime / 1e7) * (double)MFX_TIME_STAMP_FREQUENCY);
+        return static_cast<mfxU64>((static_cast<double>(rtTime) / 1e7) * static_cast<double>(MFX_TIME_STAMP_FREQUENCY));
     }
 
-    REFERENCE_TIME ConvertMFXTime2ReferenceTime(mfxU64 nTime)
+    [[nodiscard]] REFERENCE_TIME ConvertMFXTime2ReferenceTime(mfxU64 nTime)
     {
-        if (!Enabled()) return (REFERENCE_TIME)nTime;
+        if (!Enabled())
+        {
+            return static_cast<REFERENCE_TIME>(nTime);
+        }
 
         if (MFX_TIME_STAMP_INVALID == nTime)
-            return (REFERENCE_TIME)INVALID_REFTIME;
+        {
+            return static_cast<REFERENCE_TIME>(INVALID_REFTIME);
+        }
 
-        mfxI64 t = (mfxI64)nTime; // Don't lose the sign
+        const mfxI64 t = static_cast<mfxI64>(nTime); // Don't lose the sign
 
-        if (t < -MFX_TIME_STAMP_MAX || t > MFX_TIME_STAMP_MAX)
-            return (REFERENCE_TIME)INVALID_REFTIME;
+        if ((t < -MFX_TIME_STAMP_MAX) || (t > MFX_TIME_STAMP_MAX))
+        {
+            return static_cast<REFERENCE_TIME>(INVALID_REFTIME);
+        }
 
-        return (REFERENCE_TIME)(((double)t / (double)MFX_TIME_STAMP_FREQUENCY) * 1e7);
+        return static_cast<REFERENCE_TIME>((static_cast<double>(t) / static_cast<double>(MFX_TIME_STAMP_FREQUENCY)) *
+                                           1e7);
     }
 
     void AddOutputTimeStamp(mfxFrameSurface1* pSurface);
-    bool CalcPtsOrder(const TFrameVector& frames);
-    bool GetSampleTimeStamp(const TFrameVector& frames,
-                            REFERENCE_TIME& rtStart);
-    bool IsSampleInFields() { return m_bIsSampleInFields; }
+    [[nodiscard]] bool CalcPtsOrder(const TFrameVector& frames);
+    [[nodiscard]] bool GetSampleTimeStamp(const TFrameVector& frames, REFERENCE_TIME& rtStart);
+    [[nodiscard]] bool IsSampleInFields() noexcept { return m_bIsSampleInFields; }
     void OnVideoParamsChanged(double frameRate);
-    REFERENCE_TIME GetLastTimeStamp() { return m_rtPrevStart; }
+    [[nodiscard]] REFERENCE_TIME GetLastTimeStamp() noexcept { return m_rtPrevStart; }
 
     static const double fps2997;
     static const double fps23976;
 
-protected:
+  protected:
     void FixFrameRate(double frameRate);
-    bool CalcCurrentFrameRate(double& frameRate, size_t nQueuedFrames);
+    bool CalcCurrentFrameRate(double& frameRate, std::size_t nQueuedFrames);
 
-    bool   m_bEnabled;
+    bool m_bEnabled;
     double m_dOrigFrameRate;
     double m_dFrameRate;
-    bool   m_bValidFrameRate;
-    bool   m_bIvtc;
-    int    m_nLastSeenFieldDoubling;
-    bool   m_bIsPTS; // True for Presentation Time Stamps (input time stamps). Output is always PTS.
-    bool   m_bCalculatedPts;
-    int    m_nSegmentSampleCount;
-    int    m_nOutputFrames;
-    bool   m_bIsSampleInFields;
-    bool   m_bEnableIvtc;
+    bool m_bValidFrameRate;
+    bool m_bIvtc;
+    int m_nLastSeenFieldDoubling;
+    bool m_bIsPTS; // True for Presentation Time Stamps (input time stamps). Output is always PTS.
+    bool m_bCalculatedPts;
+    int m_nSegmentSampleCount;
+    int m_nOutputFrames;
+    bool m_bIsSampleInFields;
+    bool m_bEnableIvtc;
     REFERENCE_TIME m_rtPrevStart;
     TSortedTimeStamps m_OutputTimeStamps;
 };

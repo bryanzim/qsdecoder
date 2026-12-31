@@ -1,10 +1,10 @@
 /*
  * Copyright (c) 2013, INTEL CORPORATION
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without modification,
  * are permitted provided that the following conditions are met:
- * 
+ *
  * Redistributions of source code must retain the above copyright notice,
  * this list of conditions and the following disclaimer.
  * Redistributions in binary form must reproduce the above copyright notice,
@@ -27,25 +27,28 @@
  */
 
 #include "stdafx.h"
+
+#include "frame_constructors.h"
+
+#include "CodecInfo.h"
+#include "H264Nalu.h"
 #include "QuickSync_defs.h"
 #include "QuickSyncUtils.h"
-#include "CodecInfo.h"
 #include "TimeManager.h"
-#include "frame_constructors.h"
-#include "H264Nalu.h"
 
-static inline mfxU32 GetValue32(mfxU8* pBuf)
+static inline mfxU32 GetValue32(const mfxU8* pBuf)
 {
     MSDK_CHECK_POINTER(pBuf, 0);
-    return ((mfxU32)(pBuf[0]) << 24) | ((mfxU32)(pBuf[1]) << 16) | ((mfxU32)(pBuf[2]) << 8) | ((mfxU32)(pBuf[3]));
+    return (static_cast<mfxU32>(pBuf[0]) << 24) | (static_cast<mfxU32>(pBuf[1]) << 16) |
+           (static_cast<mfxU32>(pBuf[2]) << 8) | static_cast<mfxU32>(pBuf[3]);
 }
 
 static inline void SetValue(mfxU32 nValue, mfxU8* pBuf)
 {
     MSDK_CHECK_POINTER_NO_RET(pBuf);
-    for (mfxU32 i = 0; i < 4; ++i)
+    for (mfxU32 i = 0U; i < 4U; ++i)
     {
-        *pBuf++ = (mfxU8)(nValue >> 8 * i);
+        *pBuf++ = static_cast<mfxU8>(nValue >> 8 * i);
     }
 
     return;
@@ -54,9 +57,9 @@ static inline void SetValue(mfxU32 nValue, mfxU8* pBuf)
 //////////////////////////////////////////////////////////////////////////////////////////////////////
 //                                      CFrameConstructor
 //////////////////////////////////////////////////////////////////////////////////////////////////////
-CFrameConstructor::CFrameConstructor(CDecTimeManager* tsManager) 
+CFrameConstructor::CFrameConstructor(CDecTimeManager* tsManager)
 {
-    ASSERT(tsManager != NULL);
+    ASSERT(tsManager != nullptr);
     m_TimeManager = tsManager;
     m_bSeqHeaderInserted = false;
     m_bDvdStripPackets = false;
@@ -66,7 +69,7 @@ CFrameConstructor::CFrameConstructor(CDecTimeManager* tsManager)
     m_ResidialBS.Data = new mfxU8[m_ResidialBS.MaxLength];
 }
 
-CFrameConstructor::~CFrameConstructor() 
+CFrameConstructor::~CFrameConstructor()
 {
     delete[] m_ResidialBS.Data;
     delete[] m_Headers.Data;
@@ -83,10 +86,12 @@ void CFrameConstructor::UpdateTimeStamp(IMediaSample* pSample, mfxBitstream* pBS
     REFERENCE_TIME rtStart, rtEnd;
     HRESULT hr = pSample->GetTime(&rtStart, &rtEnd);
     if (!(S_OK == hr || VFW_S_NO_STOP_TIME == hr))
+    {
         rtStart = INVALID_REFTIME;
+    }
 
     MSDK_VTRACE("QsDecoder: Input time stamp (%I64d)\n", rtStart);
-    pBS->TimeStamp =  m_TimeManager->ConvertReferenceTime2MFXTime(rtStart);
+    pBS->TimeStamp = m_TimeManager->ConvertReferenceTime2MFXTime(rtStart);
 }
 
 void CFrameConstructor::SaveResidualData(mfxBitstream* pBS)
@@ -96,7 +101,7 @@ void CFrameConstructor::SaveResidualData(mfxBitstream* pBS)
     ASSERT(m_ResidialBS.DataLength == 0);
     m_ResidialBS.DataOffset = 0;
     m_ResidialBS.DataLength = pBS->DataLength;
-    
+
     // Check if a bigger buffer is needed
     if (pBS->DataLength > m_ResidialBS.MaxLength)
     {
@@ -108,14 +113,11 @@ void CFrameConstructor::SaveResidualData(mfxBitstream* pBS)
     }
 
     ASSERT(pBS->DataOffset + pBS->DataLength <= pBS->MaxLength);
-    memcpy(m_ResidialBS.Data, pBS->Data + pBS->DataOffset, pBS->DataLength);
+    std::memcpy(m_ResidialBS.Data, pBS->Data + pBS->DataOffset, pBS->DataLength);
 }
 
-mfxStatus CFrameConstructor::ConstructHeaders(
-    VIDEOINFOHEADER2* vih,
-    const GUID& guidFormat,
-    size_t nMtSize,
-    size_t nVideoInfoSize)
+mfxStatus CFrameConstructor::ConstructHeaders(VIDEOINFOHEADER2* vih, const GUID& guidFormat, std::size_t nMtSize,
+                                              std::size_t nVideoInfoSize)
 {
     MSDK_SAFE_DELETE_ARRAY(m_Headers.Data);
     MSDK_ZERO_VAR(m_Headers);
@@ -127,40 +129,40 @@ mfxStatus CFrameConstructor::ConstructHeaders(
     }
 
     // Splitter adds sequence headers to the end of the vih
-    size_t nSeqHeaderSize;
+    std::size_t nSeqHeaderSize;
     mfxU8* pSeqHeader;
-    MPEG2VIDEOINFO* mp2 = NULL;
+    MPEG2VIDEOINFO* mp2 = nullptr;
     if (FORMAT_MPEG2_VIDEO == guidFormat)
     {
-        mp2 = (MPEG2VIDEOINFO*)(vih);
+        mp2 = reinterpret_cast<MPEG2VIDEOINFO*>(vih);
         MSDK_CHECK_POINTER(mp2, MFX_ERR_NULL_PTR);
-        pSeqHeader = (mfxU8*)mp2->dwSequenceHeader;
+        pSeqHeader = reinterpret_cast<mfxU8*>(mp2->dwSequenceHeader);
         nSeqHeaderSize = mp2->cbSequenceHeader;
     }
     else
     {
-        pSeqHeader = (mfxU8*)vih + nVideoInfoSize;
+        pSeqHeader = reinterpret_cast<mfxU8*>(vih) + nVideoInfoSize;
         nSeqHeaderSize = nMtSize - nVideoInfoSize;
     }
 
     m_Headers.Data = new mfxU8[nSeqHeaderSize];
-    m_Headers.MaxLength = m_Headers.DataLength = (mfxU32)nSeqHeaderSize;
+    m_Headers.MaxLength = m_Headers.DataLength = static_cast<mfxU32>(nSeqHeaderSize);
 
     // Copy the sequence header
-    memcpy(m_Headers.Data, pSeqHeader, nSeqHeaderSize);
+    std::memcpy(m_Headers.Data, pSeqHeader, nSeqHeaderSize);
     return MFX_ERR_NONE;
 }
 
 mfxStatus CFrameConstructor::ConstructFrame(IMediaSample* pSample, mfxBitstream* pBS)
 {
-    mfxStatus sts         = MFX_ERR_NONE;
-    mfxU8*    pDataBuffer = NULL;
-    int       nDataSize   = 0;
+    mfxStatus sts = MFX_ERR_NONE;
+    mfxU8* pDataBuffer = nullptr;
+    int nDataSize = 0;
 
     MSDK_CHECK_POINTER(pSample, MFX_ERR_NULL_PTR);
     nDataSize = pSample->GetActualDataLength();
     MSDK_CHECK_ERROR(nDataSize, 0, MFX_ERR_MORE_DATA);
-    
+
     pSample->GetPointer(&pDataBuffer);
     MSDK_CHECK_POINTER(pDataBuffer, MFX_ERR_NULL_PTR);
 
@@ -173,10 +175,10 @@ mfxStatus CFrameConstructor::ConstructFrame(IMediaSample* pSample, mfxBitstream*
     }
 
     // Prefix the sequence headers if needed
-    size_t newDataSize = nDataSize + m_ResidialBS.DataLength +
-                ((m_bSeqHeaderInserted) ? 0 : m_Headers.DataLength);
+    const std::size_t newDataSize = static_cast<std::size_t>(nDataSize) + m_ResidialBS.DataLength +
+                                    ((m_bSeqHeaderInserted) ? 0U : m_Headers.DataLength);
 
-    pBS->MaxLength = pBS->DataLength = (mfxU32)newDataSize;
+    pBS->MaxLength = pBS->DataLength = static_cast<mfxU32>(newDataSize);
 
     mfxU8* pData = pBS->Data = new mfxU8[newDataSize];
     MSDK_CHECK_POINTER(pData, MFX_ERR_NULL_PTR);
@@ -189,7 +191,7 @@ mfxStatus CFrameConstructor::ConstructFrame(IMediaSample* pSample, mfxBitstream*
 
     // Append new data
     WriteSampleData(pData, pDataBuffer, nDataSize);
-    pBS->DataLength = (mfxU32)(pData - pBS->Data);
+    pBS->DataLength = static_cast<mfxU32>(pData - pBS->Data);
 
     UpdateTimeStamp(pSample, pBS);
     return sts;
@@ -197,63 +199,62 @@ mfxStatus CFrameConstructor::ConstructFrame(IMediaSample* pSample, mfxBitstream*
 
 void CFrameConstructor::StripDvdPacket(BYTE*& p, int& len)
 {
-    if (len > 0 && *(DWORD*)p == 0xba010000)
+    if ((len > 0) && (*reinterpret_cast<DWORD*>(p) == 0xba010000))
     { // MEDIATYPE_*_PACK
         len -= 14;
         p += 14;
-        if (int stuffing = (p[-1]&7))
+        if (int stuffing = (p[-1] & 7))
         {
             len -= stuffing;
             p += stuffing;
         }
     }
 
-    if (len > 0 && *(DWORD*)p == 0xbb010000)
+    if ((len > 0) && (*reinterpret_cast<DWORD*>(p) == 0xbb010000))
     {
         len -= 4;
         p += 4;
-        int hdrlen = ((p[0]<<8)|p[1]) + 2;
+        int hdrlen = ((p[0] << 8) | p[1]) + 2;
         len -= hdrlen;
         p += hdrlen;
     }
 
-    if (len > 0 &&
-        ((*(DWORD*)p&0xf0ffffff) == 0xe0010000 ||
-        (*(DWORD*)p&0xe0ffffff) == 0xc0010000 ||
-        (*(DWORD*)p&0xbdffffff) == 0xbd010000))
+    if ((len > 0) && (((*reinterpret_cast<DWORD*>(p) & 0xf0ffffffU) == 0xe0010000U) ||
+                      ((*reinterpret_cast<DWORD*>(p) & 0xe0ffffffU) == 0xc0010000U) ||
+                      ((*reinterpret_cast<DWORD*>(p) & 0xbdffffffU) == 0xbd010000U)))
     { // PES
-        bool ps1 = (*(DWORD*)p&0xbdffffff) == 0xbd010000;
+        const bool ps1 = ((*reinterpret_cast<DWORD*>(p) & 0xbdffffffU) == 0xbd010000U);
 
         len -= 4;
         p += 4;
-        int expected = ((p[0]<<8)|p[1]);
+        int expected = ((p[0] << 8) | p[1]);
         len -= 2;
         p += 2;
         BYTE* p0 = p;
 
-        for (int i = 0; i < 16 && *p == 0xff; i++, len--, p++)
+        for (int i = 0; (i < 16) && (*p == 0xff); ++i, --len, ++p)
         {
-            ;
         }
 
-        if ((*p&0xc0) == 0x80)
+        if ((*p & 0xc0) == 0x80)
         { // mpeg2
             len -= 2;
             p += 2;
-            len -= *p+1;
-            p += *p+1;
+            len -= *p + 1;
+            p += *p + 1;
         }
         else
         { // mpeg1
-            if ((*p&0xc0) == 0x40)
+            if ((*p & 0xc0) == 0x40)
             {
                 len -= 2;
                 p += 2;
             }
 
-            if ((*p&0x30) == 0x30 || (*p&0x30) == 0x20)
+            if (((*p & 0x30) == 0x30) || ((*p & 0x30) == 0x20))
             {
-                bool pts = !!(*p&0x20), dts = !!(*p&0x10);
+                const bool pts = !!(*p & 0x20);
+                const bool dts = !!(*p & 0x10);
                 if (pts)
                 {
                     len -= 5;
@@ -261,28 +262,28 @@ void CFrameConstructor::StripDvdPacket(BYTE*& p, int& len)
                 p += 5;
                 if (dts)
                 {
-                    ASSERT((*p&0xf0) == 0x10);
+                    ASSERT((*p & 0xf0) == 0x10);
                     len -= 5;
                     p += 5;
                 }
             }
             else
             {
-                len--;
-                p++;
+                --len;
+                ++p;
             }
         }
 
         if (ps1)
         {
-            len--;
-            p++;
+            --len;
+            ++p;
         }
 
         if (expected > 0)
         {
-            expected -= (int)(p - p0);
-            len = min(expected, len);
+            expected -= static_cast<int>(p - p0);
+            len = (std::min)(expected, len);
         }
     }
 
@@ -297,7 +298,7 @@ void CFrameConstructor::WriteResidualData(mfxU8*& pData)
 {
     if (m_ResidialBS.DataLength)
     {
-        memcpy(pData, m_ResidialBS.Data, m_ResidialBS.DataLength);
+        std::memcpy(pData, m_ResidialBS.Data, m_ResidialBS.DataLength);
         pData += m_ResidialBS.DataLength;
         m_ResidialBS.DataLength = 0;
     }
@@ -307,36 +308,36 @@ void CFrameConstructor::WriteHeaders(mfxU8*& pData)
 {
     if (!m_bSeqHeaderInserted)
     {
-        memcpy(pData, m_Headers.Data, m_Headers.DataLength); 
+        std::memcpy(pData, m_Headers.Data, m_Headers.DataLength);
         pData += m_Headers.DataLength;
         m_bSeqHeaderInserted = true;
     }
 }
 
-void CFrameConstructor::WriteSampleData(mfxU8*& pData, const mfxU8* pSrc, size_t nDataSize)
+void CFrameConstructor::WriteSampleData(mfxU8*& pData, const mfxU8* pSrc, std::size_t nDataSize)
 {
-    memcpy(pData, pSrc, nDataSize);
+    std::memcpy(pData, pSrc, nDataSize);
     pData += nDataSize;
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////
 //                                      CVC1FrameConstructor
 //////////////////////////////////////////////////////////////////////////////////////////////////////
-CVC1FrameConstructor::CVC1FrameConstructor(CDecTimeManager* tsManager) :
-    CFrameConstructor(tsManager), m_FourCC(0), m_Width(0), m_Height(0)
+CVC1FrameConstructor::CVC1FrameConstructor(CDecTimeManager* tsManager)
+    : CFrameConstructor(tsManager)
+    , m_FourCC(0)
+    , m_Width(0)
+    , m_Height(0)
 {
 }
 
-mfxStatus CVC1FrameConstructor::ConstructHeaders(
-    VIDEOINFOHEADER2* vih,
-    const GUID& guidFormat,
-    size_t nMtSize,
-    size_t nVideoInfoSize)
+mfxStatus CVC1FrameConstructor::ConstructHeaders(VIDEOINFOHEADER2* vih, const GUID& guidFormat, std::size_t nMtSize,
+                                                 std::size_t nVideoInfoSize)
 {
     m_FourCC = vih->bmiHeader.biCompression;
-    m_Width  = vih->bmiHeader.biWidth;
+    m_Width = vih->bmiHeader.biWidth;
     m_Height = vih->bmiHeader.biHeight;
-    
+
     // All other formats except WMV3
     if (FOURCC_WMV3 != m_FourCC)
     {
@@ -359,19 +360,18 @@ mfxStatus CVC1FrameConstructor::ConstructHeaders(
     }
 
     // Header should be additionally constructed for main&simple profile in asf data type
-    m_Headers.MaxLength = m_Headers.DataLength = (mfxU32)(nMtSize - nVideoInfoSize + 20);
+    m_Headers.MaxLength = m_Headers.DataLength = static_cast<mfxU32>(nMtSize - nVideoInfoSize + 20U);
     m_Headers.Data = new mfxU8[m_Headers.MaxLength];
-    mfxStatus sts = ConstructHeaderSM(m_Headers.Data,
-                                      m_Headers.DataLength,
-                                      (mfxU8*)(vih) + nVideoInfoSize,
-                                      (mfxU32)(nMtSize - nVideoInfoSize));
+    mfxStatus sts =
+        ConstructHeaderSM(m_Headers.Data, m_Headers.DataLength, reinterpret_cast<mfxU8*>(vih) + nVideoInfoSize,
+                          static_cast<mfxU32>(nMtSize - nVideoInfoSize));
     return sts;
 }
 
 mfxStatus CVC1FrameConstructor::ConstructFrame(IMediaSample* pSample, mfxBitstream* pBS)
 {
-    mfxU8* pDataBuffer = NULL;
-    mfxU32 nDataSize   = 0;
+    mfxU8* pDataBuffer = nullptr;
+    mfxU32 nDataSize = 0;
     MSDK_CHECK_POINTER(pSample, MFX_ERR_NULL_PTR);
     MSDK_CHECK_POINTER(pBS, MFX_ERR_NULL_PTR);
 
@@ -384,11 +384,11 @@ mfxStatus CVC1FrameConstructor::ConstructFrame(IMediaSample* pSample, mfxBitstre
     UpdateTimeStamp(pSample, pBS);
 
     // Prefix the sequence headers if needed
-    size_t newDataSize = nDataSize + m_ResidialBS.DataLength +
-        ((m_bSeqHeaderInserted) ? 0 : m_Headers.DataLength) + // Add headers size 
-        8; // Add upto 8 bytes for extra start codes
+    const std::size_t newDataSize = static_cast<std::size_t>(nDataSize) + m_ResidialBS.DataLength +
+                                    ((m_bSeqHeaderInserted) ? 0U : m_Headers.DataLength) + // Add headers size
+                                    8U; // Add upto 8 bytes for extra start codes
 
-    pBS->MaxLength = (mfxU32)newDataSize;
+    pBS->MaxLength = static_cast<mfxU32>(newDataSize);
 
     mfxU8* pData = pBS->Data = new mfxU8[newDataSize];
     MSDK_CHECK_POINTER(pData, MFX_ERR_NULL_PTR);
@@ -401,7 +401,7 @@ mfxStatus CVC1FrameConstructor::ConstructFrame(IMediaSample* pSample, mfxBitstre
 
     if (FOURCC_VC1 != m_FourCC)
     {
-        SetValue(nDataSize, pData); 
+        SetValue(nDataSize, pData);
         SetValue(0, pData + 4);
         pData += 8;
     }
@@ -414,12 +414,13 @@ mfxStatus CVC1FrameConstructor::ConstructFrame(IMediaSample* pSample, mfxBitstre
 
     // Append new data
     WriteSampleData(pData, pDataBuffer, nDataSize);
-    pBS->DataLength = (mfxU32)(pData - pBS->Data);
+    pBS->DataLength = static_cast<mfxU32>(pData - pBS->Data);
 
     return MFX_ERR_NONE;
 }
 
-mfxStatus CVC1FrameConstructor::ConstructHeaderSM(mfxU8* pHeaderSM, mfxU32 nHeaderSize, mfxU8* pDataBuffer, mfxU32 nDataSize)
+mfxStatus CVC1FrameConstructor::ConstructHeaderSM(mfxU8* pHeaderSM, mfxU32 nHeaderSize, mfxU8* pDataBuffer,
+                                                  mfxU32 nDataSize)
 {
     MSDK_CHECK_POINTER(pHeaderSM, MFX_ERR_NULL_PTR);
     MSDK_CHECK_POINTER(pDataBuffer, MFX_ERR_NULL_PTR);
@@ -435,14 +436,14 @@ mfxStatus CVC1FrameConstructor::ConstructHeaderSM(mfxU8* pHeaderSM, mfxU32 nHead
     SetValue(nDataSize, pHeaderSM + 4);
 
     // Copy saved data back
-    memcpy(pHeaderSM + 8, pDataBuffer, nDataSize);
+    std::memcpy(pHeaderSM + 8, pDataBuffer, nDataSize);
 
     // Set sizes to the end of data
-    SetValue(m_Height, pHeaderSM + 8  + nDataSize);
-    SetValue(m_Width,  pHeaderSM + 12 + nDataSize);
+    SetValue(m_Height, pHeaderSM + 8 + nDataSize);
+    SetValue(m_Width, pHeaderSM + 12 + nDataSize);
 
     // Set 0 to the last 4 bytes
-    SetValue(0,  pHeaderSM + 16 + nDataSize);
+    SetValue(0, pHeaderSM + 16 + nDataSize);
 
     return MFX_ERR_NONE;
 }
@@ -470,29 +471,28 @@ bool CVC1FrameConstructor::StartCodeExist(mfxU8* pStart)
         return true;
     default:
         // Start code not found
-        return false; 
+        return false;
     }
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////
 //                                      CAVCFrameConstructor
 //////////////////////////////////////////////////////////////////////////////////////////////////////
-CAVCFrameConstructor::CAVCFrameConstructor(CDecTimeManager* tsManager) : CFrameConstructor(tsManager)
+CAVCFrameConstructor::CAVCFrameConstructor(CDecTimeManager* tsManager)
+    : CFrameConstructor(tsManager)
 {
-    m_HeaderNalSize = 2;  //MSDN - MPEG2VideoInfo->dwSequenceHeader delimited by 2 byte length fields
+    m_HeaderNalSize = 2; // MSDN - MPEG2VideoInfo->dwSequenceHeader delimited by 2 byte length fields
     m_NalSize = 0;
     SetValue(0x01000000, m_H264StartCode);
-    m_OutputBuffer.reserve(1<<20);
+    m_OutputBuffer.reserve(1 << 20);
 }
 
 CAVCFrameConstructor::~CAVCFrameConstructor()
 {
 }
 
-mfxStatus CAVCFrameConstructor::ConstructHeaders(VIDEOINFOHEADER2* vih,
-        const GUID& guidFormat,
-        size_t nMtSize,
-        size_t nVideoInfoSize)
+mfxStatus CAVCFrameConstructor::ConstructHeaders(VIDEOINFOHEADER2* vih, const GUID& guidFormat, std::size_t nMtSize,
+                                                 std::size_t nVideoInfoSize)
 {
     MSDK_SAFE_DELETE_ARRAY(m_Headers.Data);
     m_Headers.DataLength = m_Headers.MaxLength = 0;
@@ -503,15 +503,16 @@ mfxStatus CAVCFrameConstructor::ConstructHeaders(VIDEOINFOHEADER2* vih,
         return MFX_ERR_MORE_DATA;
     }
 
-    MPEG2VIDEOINFO* mp2 = (MPEG2VIDEOINFO*)(vih);
+    MPEG2VIDEOINFO* mp2 = reinterpret_cast<MPEG2VIDEOINFO*>(vih);
     MSDK_CHECK_POINTER(mp2, MFX_ERR_NULL_PTR);
 
     // SPS and/or PPS Data will be present
-    mfxStatus sts = MFX_ERR_NONE; 
+    mfxStatus sts = MFX_ERR_NONE;
     MSDK_ZERO_VAR(m_Headers);
     m_OutputBuffer.clear();
-    m_NalSize = mp2->dwFlags;     
-    H264_NaluIterator itStartCode((BYTE*)mp2->dwSequenceHeader, mp2->cbSequenceHeader, m_HeaderNalSize); // Nal size = 2 
+    m_NalSize = mp2->dwFlags;
+    H264_NaluIterator itStartCode(reinterpret_cast<BYTE*>(mp2->dwSequenceHeader), mp2->cbSequenceHeader,
+                                  m_HeaderNalSize); // Nal size = 2
     H264_NAL_RC rc;
     bool eos = false;
 
@@ -523,24 +524,20 @@ mfxStatus CAVCFrameConstructor::ConstructHeaders(VIDEOINFOHEADER2* vih,
         switch (rc)
         {
         case NALU_PARTIAL: // For headers, partials are fine (h264 extra data)
-        case NALU_OK:
+        case NALU_OK: {
+            const std::size_t nNalDataLen = itStartCode.GetDataLength();
+            const BYTE* pNalDataBuff = itStartCode.GetDataBuffer();
+            if (naluType == NALU_TYPE_SPS || naluType == NALU_TYPE_PPS)
             {
-                size_t nNalDataLen = itStartCode.GetDataLength();
-                const BYTE* pNalDataBuff = itStartCode.GetDataBuffer();
-                if (naluType == NALU_TYPE_SPS || naluType == NALU_TYPE_PPS)
-                {
-                    m_OutputBuffer.insert(m_OutputBuffer.end(), m_H264StartCode, m_H264StartCode + 4);
-                    m_OutputBuffer.insert(m_OutputBuffer.end(), pNalDataBuff, pNalDataBuff+nNalDataLen);
-                }
+                m_OutputBuffer.insert(m_OutputBuffer.end(), m_H264StartCode, m_H264StartCode + 4);
+                m_OutputBuffer.insert(m_OutputBuffer.end(), pNalDataBuff, pNalDataBuff + nNalDataLen);
             }
-            break;
+        }
+        break;
 
-        case NALU_EOS:
-            eos = true;
-            break;
+        case NALU_EOS: eos = true; break;
 
-        case NALU_INVALID:
-            break;
+        case NALU_INVALID: break;
         } // switch
     }
 
@@ -549,23 +546,23 @@ mfxStatus CAVCFrameConstructor::ConstructHeaders(VIDEOINFOHEADER2* vih,
         // Keep a copy of the SPS/PPS to be placed into the decode stream (after each new segment).
         MSDK_SAFE_DELETE_ARRAY(m_Headers.Data);
         m_Headers.Data = new mfxU8[m_OutputBuffer.size()];
-        m_Headers.DataLength = m_Headers.MaxLength = (mfxU32)m_OutputBuffer.size();
-        memcpy(m_Headers.Data, &m_OutputBuffer.front(), m_OutputBuffer.size());
+        m_Headers.DataLength = m_Headers.MaxLength = static_cast<mfxU32>(m_OutputBuffer.size());
+        std::memcpy(m_Headers.Data, &m_OutputBuffer.front(), m_OutputBuffer.size());
     }
 
-    return sts; 
+    return sts;
 }
 
 mfxStatus CAVCFrameConstructor::ConstructFrame(IMediaSample* pSample, mfxBitstream* pBS)
 {
-    mfxU8* pDataBuffer = NULL;    
-    MSDK_CHECK_POINTER(pSample, MFX_ERR_NULL_PTR); 
-    MSDK_CHECK_POINTER(pBS, MFX_ERR_NULL_PTR); 
+    mfxU8* pDataBuffer = nullptr;
+    MSDK_CHECK_POINTER(pSample, MFX_ERR_NULL_PTR);
+    MSDK_CHECK_POINTER(pBS, MFX_ERR_NULL_PTR);
 
     UpdateTimeStamp(pSample, pBS);
-    
+
     mfxU32 nDataSize = pSample->GetActualDataLength();
-    MSDK_CHECK_ERROR(nDataSize, 0, MFX_ERR_MORE_DATA); 
+    MSDK_CHECK_ERROR(nDataSize, 0, MFX_ERR_MORE_DATA);
 
     pSample->GetPointer(&pDataBuffer);
     MSDK_CHECK_POINTER(pDataBuffer, MFX_ERR_NULL_PTR);
@@ -574,13 +571,14 @@ mfxStatus CAVCFrameConstructor::ConstructFrame(IMediaSample* pSample, mfxBitstre
     {
         m_InputBuffer.insert(m_InputBuffer.end(), pDataBuffer, pDataBuffer + nDataSize);
         pDataBuffer = &m_InputBuffer.front();
-        nDataSize = (mfxU32)m_InputBuffer.size();
+        nDataSize = static_cast<mfxU32>(m_InputBuffer.size());
     }
 
     m_OutputBuffer.clear();
     m_OutputBuffer.reserve(nDataSize);
 
-    H264_NaluIterator itStartCode(pDataBuffer, nDataSize, m_NalSize); // Nal size = 4 (usually); declared in extra data (ConstructHeaders)
+    H264_NaluIterator itStartCode(pDataBuffer, nDataSize,
+                                  m_NalSize); // Nal size = 4 (usually); declared in extra data (ConstructHeaders)
     bool eos = false;
     // Iterate over the NALUs and convert them to have start codes.
     while (!eos)
@@ -590,35 +588,33 @@ mfxStatus CAVCFrameConstructor::ConstructFrame(IMediaSample* pSample, mfxBitstre
 
         switch (rc)
         {
-        case NALU_OK:
-            {                
-                // Discard AUD NALUs
-                if (NALU_TYPE_AUD == naluType)
-                    continue;
-
-                size_t nNalDataLen = itStartCode.GetDataLength(); 
-                const BYTE* pNalDataBuff = itStartCode.GetDataBuffer();
-                
-                m_OutputBuffer.insert(m_OutputBuffer.end(), m_H264StartCode, m_H264StartCode + 4);
-                m_OutputBuffer.insert(m_OutputBuffer.end(), pNalDataBuff, pNalDataBuff + nNalDataLen);
+        case NALU_OK: {
+            // Discard AUD NALUs
+            if (NALU_TYPE_AUD == naluType)
+            {
+                continue;
             }
-            break;
+
+            const std::size_t nNalDataLen = itStartCode.GetDataLength();
+            const BYTE* pNalDataBuff = itStartCode.GetDataBuffer();
+
+            m_OutputBuffer.insert(m_OutputBuffer.end(), m_H264StartCode, m_H264StartCode + 4);
+            m_OutputBuffer.insert(m_OutputBuffer.end(), pNalDataBuff, pNalDataBuff + nNalDataLen);
+        }
+        break;
 
         // Got partial NAL, save it for next run
         // Note - The residial data buffer contains processed NALs.
         //        Here we need to save unprocessed NALs.
-        case NALU_PARTIAL:
-            {
-                 std::vector<mfxU8> temp;
-                 size_t start = (itStartCode.GetNALBuffer() - pDataBuffer);
-                 temp.insert(temp.end(), pDataBuffer + start, pDataBuffer + nDataSize);
-                 m_InputBuffer.swap(temp);
-            }
-            break;
+        case NALU_PARTIAL: {
+            std::vector<mfxU8> temp;
+            const std::size_t start = static_cast<std::size_t>(itStartCode.GetNALBuffer() - pDataBuffer);
+            temp.insert(temp.end(), pDataBuffer + start, pDataBuffer + nDataSize);
+            m_InputBuffer.swap(temp);
+        }
+        break;
 
-        case NALU_EOS:
-            eos = true;
-            break;
+        case NALU_EOS: eos = true; break;
 
         case NALU_INVALID: // discard
             break;
@@ -631,13 +627,13 @@ mfxStatus CAVCFrameConstructor::ConstructFrame(IMediaSample* pSample, mfxBitstre
     }
 
     // Update data size
-    nDataSize = (mfxU32)m_OutputBuffer.size();
+    nDataSize = static_cast<mfxU32>(m_OutputBuffer.size());
     pDataBuffer = &m_OutputBuffer.front();
-    size_t newDataSize = nDataSize + m_ResidialBS.DataLength +
-        ((m_bSeqHeaderInserted) ? 0 : m_Headers.DataLength);
+    const std::size_t newDataSize = static_cast<std::size_t>(nDataSize) + m_ResidialBS.DataLength +
+                                    ((m_bSeqHeaderInserted) ? 0U : m_Headers.DataLength);
 
     mfxU8* pData = pBS->Data = new mfxU8[newDataSize];
-    pBS->MaxLength = (mfxU32)newDataSize;
+    pBS->MaxLength = static_cast<mfxU32>(newDataSize);
 
     // Write data left from previous samples (processed data)
     WriteResidualData(pData);
@@ -647,7 +643,7 @@ mfxStatus CAVCFrameConstructor::ConstructFrame(IMediaSample* pSample, mfxBitstre
 
     // Append new data
     WriteSampleData(pData, pDataBuffer, nDataSize);
-    pBS->DataLength = (mfxU32)(pData - pBS->Data);
+    pBS->DataLength = static_cast<mfxU32>(pData - pBS->Data);
 
     return MFX_ERR_NONE;
 }

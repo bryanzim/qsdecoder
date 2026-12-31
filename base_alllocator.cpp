@@ -1,10 +1,10 @@
 /*
  * Copyright (c) 2013, INTEL CORPORATION
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without modification,
  * are permitted provided that the following conditions are met:
- * 
+ *
  * Redistributions of source code must retain the above copyright notice,
  * this list of conditions and the following disclaimer.
  * Redistributions in binary form must reproduce the above copyright notice,
@@ -27,8 +27,10 @@
  */
 
 #include "stdafx.h"
-#include "QuickSync_defs.h"
+
 #include "base_allocator.h"
+
+#include "QuickSync_defs.h"
 
 /////////////////////////////////////////////////////////////////////////////////////////////
 //    MFXFrameAllocator
@@ -38,8 +40,8 @@ MFXFrameAllocator::MFXFrameAllocator()
     MSDK_ZERO_MEMORY(reserved, sizeof(reserved));
     pthis = this;
     Alloc = Alloc_;
-    Lock  = Lock_;
-    Free  = Free_;
+    Lock = Lock_;
+    Free = Free_;
     Unlock = Unlock_;
     GetHDL = GetHDL_;
 }
@@ -48,52 +50,62 @@ MFXFrameAllocator::~MFXFrameAllocator()
 {
 }
 
-mfxStatus MFXFrameAllocator::Alloc_(mfxHDL pthis, mfxFrameAllocRequest *request, mfxFrameAllocResponse *response)
+mfxStatus MFXFrameAllocator::Alloc_(mfxHDL pthis, mfxFrameAllocRequest* request, mfxFrameAllocResponse* response)
 {
-    if (0 == pthis)
+    if (nullptr == pthis)
+    {
         return MFX_ERR_MEMORY_ALLOC;
+    }
 
-    MFXFrameAllocator& self = *(MFXFrameAllocator *)pthis;
+    MFXFrameAllocator& self = *reinterpret_cast<MFXFrameAllocator*>(pthis);
 
     return self.AllocFrames(request, response);
 }
 
-mfxStatus MFXFrameAllocator::Lock_(mfxHDL pthis, mfxMemId mid, mfxFrameData *ptr)
+mfxStatus MFXFrameAllocator::Lock_(mfxHDL pthis, mfxMemId mid, mfxFrameData* ptr)
 {
-    if (0 == pthis)
+    if (nullptr == pthis)
+    {
         return MFX_ERR_MEMORY_ALLOC;
+    }
 
-    MFXFrameAllocator& self = *(MFXFrameAllocator *)pthis;
+    MFXFrameAllocator& self = *reinterpret_cast<MFXFrameAllocator*>(pthis);
 
     return self.LockFrame(mid, ptr);
 }
 
-mfxStatus MFXFrameAllocator::Unlock_(mfxHDL pthis, mfxMemId mid, mfxFrameData *ptr)
+mfxStatus MFXFrameAllocator::Unlock_(mfxHDL pthis, mfxMemId mid, mfxFrameData* ptr)
 {
-    if (0 == pthis)
+    if (nullptr == pthis)
+    {
         return MFX_ERR_MEMORY_ALLOC;
+    }
 
-    MFXFrameAllocator& self = *(MFXFrameAllocator *)pthis;
+    MFXFrameAllocator& self = *reinterpret_cast<MFXFrameAllocator*>(pthis);
 
     return self.UnlockFrame(mid, ptr);
 }
 
-mfxStatus MFXFrameAllocator::Free_(mfxHDL pthis, mfxFrameAllocResponse *response)
+mfxStatus MFXFrameAllocator::Free_(mfxHDL pthis, mfxFrameAllocResponse* response)
 {
-    if (0 == pthis)
+    if (nullptr == pthis)
+    {
         return MFX_ERR_MEMORY_ALLOC;
+    }
 
-    MFXFrameAllocator& self = *(MFXFrameAllocator *)pthis;
+    MFXFrameAllocator& self = *reinterpret_cast<MFXFrameAllocator*>(pthis);
 
     return self.FreeFrames(response);
 }
 
-mfxStatus MFXFrameAllocator::GetHDL_(mfxHDL pthis, mfxMemId mid, mfxHDL *handle)
+mfxStatus MFXFrameAllocator::GetHDL_(mfxHDL pthis, mfxMemId mid, mfxHDL* handle)
 {
-    if (0 == pthis)
+    if (nullptr == pthis)
+    {
         return MFX_ERR_MEMORY_ALLOC;
+    }
 
-    MFXFrameAllocator& self = *(MFXFrameAllocator *)pthis;
+    MFXFrameAllocator& self = *reinterpret_cast<MFXFrameAllocator*>(pthis);
 
     return self.GetFrameHDL(mid, handle);
 }
@@ -111,50 +123,60 @@ BaseFrameAllocator::~BaseFrameAllocator()
 
 mfxStatus BaseFrameAllocator::CheckRequestType(mfxFrameAllocRequest* request)
 {
-    if (0 == request)
+    if (nullptr == request)
+    {
         return MFX_ERR_NULL_PTR;
+    }
 
-    // check that Media SDK component is specified in request 
+    // check that Media SDK component is specified in request
     if ((request->Type & MEMTYPE_FROM_MASK) != 0)
+    {
         return MFX_ERR_NONE;
-    else
-        return MFX_ERR_UNSUPPORTED;
+    }
+
+    return MFX_ERR_UNSUPPORTED;
 }
 
-mfxStatus BaseFrameAllocator::AllocFrames(mfxFrameAllocRequest *request, mfxFrameAllocResponse *response)
+mfxStatus BaseFrameAllocator::AllocFrames(mfxFrameAllocRequest* request, mfxFrameAllocResponse* response)
 {
-    if (0 == request || 0 == response || 0 == request->NumFrameSuggested)
-        return MFX_ERR_MEMORY_ALLOC; 
+    if ((nullptr == request) || (nullptr == response) || (0 == request->NumFrameSuggested))
+    {
+        return MFX_ERR_MEMORY_ALLOC;
+    }
 
     if (MSDK_FAILED(CheckRequestType(request)))
+    {
         return MFX_ERR_UNSUPPORTED;
+    }
 
     mfxStatus sts = MFX_ERR_NONE;
 
-    if ( (request->Type & MFX_MEMTYPE_EXTERNAL_FRAME) && (request->Type & MFX_MEMTYPE_FROM_DECODE) )
+    if ((request->Type & MFX_MEMTYPE_EXTERNAL_FRAME) && (request->Type & MFX_MEMTYPE_FROM_DECODE))
     {
         // external decoder allocations
-        std::list<UniqueResponse>::iterator it = 
-            std::find_if( m_ExtResponses.begin()
-                        , m_ExtResponses.end()
-                        , UniqueResponse (*response, request->Info.CropW, request->Info.CropH, 0));
+        std::list<UniqueResponse>::iterator it =
+            std::find_if(m_ExtResponses.begin(), m_ExtResponses.end(),
+                         UniqueResponse(*response, request->Info.CropW, request->Info.CropH, 0));
 
         if (it != m_ExtResponses.end())
         {
             // check if enough frames were allocated
             if (request->NumFrameMin > it->NumFrameActual)
+            {
                 return MFX_ERR_MEMORY_ALLOC;
+            }
 
-            it->m_refCount++;
+            ++it->m_refCount;
             // return existing response
-            *response = (mfxFrameAllocResponse&)*it;
+            *response = static_cast<mfxFrameAllocResponse&>(*it);
         }
         else
         {
             sts = AllocImpl(request, response);
             if (MSDK_SUCCEEDED(sts))
             {
-                m_ExtResponses.push_back(UniqueResponse(*response, request->Info.CropW, request->Info.CropH, request->Type & MEMTYPE_FROM_MASK));
+                m_ExtResponses.push_back(UniqueResponse(*response, request->Info.CropW, request->Info.CropH,
+                                                        request->Type & MEMTYPE_FROM_MASK));
             }
         }
     }
@@ -179,16 +201,19 @@ mfxStatus BaseFrameAllocator::AllocFrames(mfxFrameAllocRequest *request, mfxFram
     return sts;
 }
 
-mfxStatus BaseFrameAllocator::FreeFrames(mfxFrameAllocResponse *response)
+mfxStatus BaseFrameAllocator::FreeFrames(mfxFrameAllocResponse* response)
 {
-    if (response == 0)
+    if (nullptr == response)
+    {
         return MFX_ERR_INVALID_HANDLE;
+    }
 
     mfxStatus sts = MFX_ERR_NONE;
-    
+
     // check whether response is an external decoder response
-    std::list<UniqueResponse>::iterator i = 
-        std::find_if( m_ExtResponses.begin(), m_ExtResponses.end(), std::bind1st(IsSame(), *response));
+    std::list<UniqueResponse>::iterator i =
+        std::find_if(m_ExtResponses.begin(), m_ExtResponses.end(),
+                     [response](const UniqueResponse& candidate) { return IsSame()(*response, candidate); });
 
     if (i != m_ExtResponses.end())
     {
@@ -201,8 +226,9 @@ mfxStatus BaseFrameAllocator::FreeFrames(mfxFrameAllocResponse *response)
     }
 
     // if not found so far, then search in internal responses
-    std::list<mfxFrameAllocResponse>::iterator i2 = 
-        std::find_if(m_responses.begin(), m_responses.end(), std::bind1st(IsSame(), *response));
+    std::list<mfxFrameAllocResponse>::iterator i2 =
+        std::find_if(m_responses.begin(), m_responses.end(),
+                     [response](const mfxFrameAllocResponse& candidate) { return IsSame()(*response, candidate); });
 
     if (i2 != m_responses.end())
     {
@@ -217,15 +243,13 @@ mfxStatus BaseFrameAllocator::FreeFrames(mfxFrameAllocResponse *response)
 
 mfxStatus BaseFrameAllocator::Close()
 {
-    std::list<UniqueResponse> ::iterator i;
-    for (i = m_ExtResponses.begin(); i!= m_ExtResponses.end(); i++)
+    for (std::list<UniqueResponse>::iterator i = m_ExtResponses.begin(); i != m_ExtResponses.end(); ++i)
     {
         ReleaseResponse(&*i);
     }
     m_ExtResponses.clear();
 
-    std::list<mfxFrameAllocResponse> ::iterator i2;
-    for (i2 = m_responses.begin(); i2!= m_responses.end(); i2++)
+    for (std::list<mfxFrameAllocResponse>::iterator i2 = m_responses.begin(); i2 != m_responses.end(); ++i2)
     {
         ReleaseResponse(&*i2);
     }
@@ -237,11 +261,11 @@ mfxStatus BaseFrameAllocator::Close()
 //    MFXBufferAllocator
 /////////////////////////////////////////////////////////////////////////////////////////////
 MFXBufferAllocator::MFXBufferAllocator()
-{    
+{
     pthis = this;
     Alloc = Alloc_;
-    Lock  = Lock_;
-    Free  = Free_;
+    Lock = Lock_;
+    Free = Free_;
     Unlock = Unlock_;
 }
 
@@ -249,43 +273,50 @@ MFXBufferAllocator::~MFXBufferAllocator()
 {
 }
 
-mfxStatus MFXBufferAllocator::Alloc_(mfxHDL pthis, mfxU32 nbytes, mfxU16 type, mfxMemId *mid)
+mfxStatus MFXBufferAllocator::Alloc_(mfxHDL pthis, mfxU32 nbytes, mfxU16 type, mfxMemId* mid)
 {
-    if (0 == pthis)
+    if (nullptr == pthis)
+    {
         return MFX_ERR_MEMORY_ALLOC;
+    }
 
-    MFXBufferAllocator& self = *(MFXBufferAllocator *)pthis;
+    MFXBufferAllocator& self = *reinterpret_cast<MFXBufferAllocator*>(pthis);
 
     return self.AllocBuffer(nbytes, type, mid);
 }
 
-mfxStatus MFXBufferAllocator::Lock_(mfxHDL pthis, mfxMemId mid, mfxU8 **ptr)
+mfxStatus MFXBufferAllocator::Lock_(mfxHDL pthis, mfxMemId mid, mfxU8** ptr)
 {
-    if (0 == pthis)
+    if (nullptr == pthis)
+    {
         return MFX_ERR_MEMORY_ALLOC;
+    }
 
-    MFXBufferAllocator& self = *(MFXBufferAllocator *)pthis;
+    MFXBufferAllocator& self = *reinterpret_cast<MFXBufferAllocator*>(pthis);
 
     return self.LockBuffer(mid, ptr);
 }
 
 mfxStatus MFXBufferAllocator::Unlock_(mfxHDL pthis, mfxMemId mid)
 {
-    if (0 == pthis)
+    if (nullptr == pthis)
+    {
         return MFX_ERR_MEMORY_ALLOC;
+    }
 
-    MFXBufferAllocator& self = *(MFXBufferAllocator *)pthis;
+    MFXBufferAllocator& self = *reinterpret_cast<MFXBufferAllocator*>(pthis);
 
     return self.UnlockBuffer(mid);
 }
 
 mfxStatus MFXBufferAllocator::Free_(mfxHDL pthis, mfxMemId mid)
 {
-    if (0 == pthis)
+    if (nullptr == pthis)
+    {
         return MFX_ERR_MEMORY_ALLOC;
+    }
 
-    MFXBufferAllocator& self = *(MFXBufferAllocator *)pthis;
+    MFXBufferAllocator& self = *reinterpret_cast<MFXBufferAllocator*>(pthis);
 
     return self.FreeBuffer(mid);
 }
-

@@ -1,10 +1,10 @@
 /*
  * Copyright (c) 2013, INTEL CORPORATION
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without modification,
  * are permitted provided that the following conditions are met:
- * 
+ *
  * Redistributions of source code must retain the above copyright notice,
  * this list of conditions and the following disclaimer.
  * Redistributions in binary form must reproduce the above copyright notice,
@@ -32,46 +32,42 @@
 
 enum eTypeHandle
 {
-    DXVA2_PROCESSOR     = 0x00,
-    DXVA2_DECODER       = 0x01
+    DXVA2_PROCESSOR = 0x00,
+    DXVA2_DECODER = 0x01
 };
 
 struct D3DAllocatorParams : mfxAllocatorParams
 {
-    IDirect3DDeviceManager9 *pManager;
+    IDirect3DDeviceManager9* pManager;
     DWORD surfaceUsage;
 
-    D3DAllocatorParams()
-        : pManager()
-        , surfaceUsage()
+    explicit D3DAllocatorParams()
+        : pManager{nullptr}
+        , surfaceUsage{0U}
     {
     }
-
 };
 
 class D3DFrameAllocator : public BaseFrameAllocator
 {
-public:
-    D3DFrameAllocator();
-    virtual ~D3DFrameAllocator();    
+  public:
+    explicit D3DFrameAllocator();
+    virtual ~D3DFrameAllocator();
 
-    virtual mfxStatus Init(mfxAllocatorParams *pParams);
+    virtual mfxStatus Init(mfxAllocatorParams* pParams);
     virtual mfxStatus Close();
 
-    virtual IDirect3DDeviceManager9* GetDeviceManager()
-    {
-        return m_manager;
-    }
+    [[nodiscard]] virtual IDirect3DDeviceManager9* GetDeviceManager() { return m_manager; }
 
-    virtual mfxStatus LockFrame(mfxMemId mid, mfxFrameData *ptr);
-    virtual mfxStatus UnlockFrame(mfxMemId mid, mfxFrameData *ptr);
-    virtual mfxStatus GetFrameHDL(mfxMemId mid, mfxHDL *handle);
+    virtual mfxStatus LockFrame(mfxMemId mid, mfxFrameData* ptr);
+    virtual mfxStatus UnlockFrame(mfxMemId mid, mfxFrameData* ptr);
+    virtual mfxStatus GetFrameHDL(mfxMemId mid, mfxHDL* handle);
 
-protected:
-    virtual mfxStatus CheckRequestType(mfxFrameAllocRequest *request);
-    virtual mfxStatus ReleaseResponse(mfxFrameAllocResponse *response);
-    virtual mfxStatus AllocImpl(mfxFrameAllocRequest *request, mfxFrameAllocResponse *response);
-   
+  protected:
+    virtual mfxStatus CheckRequestType(mfxFrameAllocRequest* request);
+    virtual mfxStatus ReleaseResponse(mfxFrameAllocResponse* response);
+    virtual mfxStatus AllocImpl(mfxFrameAllocRequest* request, mfxFrameAllocResponse* response);
+
     CComPtr<IDirect3DDeviceManager9> m_manager;
     CComPtr<IDirectXVideoDecoderService> m_decoderService;
     CComPtr<IDirectXVideoProcessorService> m_processorService;

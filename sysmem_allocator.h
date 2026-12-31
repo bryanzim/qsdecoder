@@ -1,10 +1,10 @@
 /*
  * Copyright (c) 2013, INTEL CORPORATION
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without modification,
  * are permitted provided that the following conditions are met:
- * 
+ *
  * Redistributions of source code must retain the above copyright notice,
  * this list of conditions and the following disclaimer.
  * Redistributions in binary form must reproduce the above copyright notice,
@@ -32,50 +32,50 @@
 
 struct sBuffer
 {
-    mfxU32      id;
-    mfxU32      nbytes;
-    mfxU16      type;
+    mfxU32 id;
+    mfxU32 nbytes;
+    mfxU16 type;
 };
 
 struct sFrame
 {
-    mfxU32          id;
-    mfxFrameInfo    info;
+    mfxU32 id;
+    mfxFrameInfo info;
 };
 
 struct SysMemAllocatorParams : mfxAllocatorParams
 {
-    MFXBufferAllocator *pBufferAllocator;
-}; 
+    MFXBufferAllocator* pBufferAllocator;
+};
 
-class SysMemFrameAllocator: public BaseFrameAllocator
+class SysMemFrameAllocator : public BaseFrameAllocator
 {
-public:
-    SysMemFrameAllocator();
-    virtual ~SysMemFrameAllocator(); 
+  public:
+    explicit SysMemFrameAllocator();
+    virtual ~SysMemFrameAllocator();
 
-    virtual mfxStatus Init(mfxAllocatorParams *pParams);
+    virtual mfxStatus Init(mfxAllocatorParams* pParams);
     virtual mfxStatus Close();
-    virtual mfxStatus LockFrame(mfxMemId mid, mfxFrameData *ptr);
-    virtual mfxStatus UnlockFrame(mfxMemId mid, mfxFrameData *ptr);
-    virtual mfxStatus GetFrameHDL(mfxMemId mid, mfxHDL *handle);       
+    virtual mfxStatus LockFrame(mfxMemId mid, mfxFrameData* ptr);
+    virtual mfxStatus UnlockFrame(mfxMemId mid, mfxFrameData* ptr);
+    virtual mfxStatus GetFrameHDL(mfxMemId mid, mfxHDL* handle);
 
-protected:
-    virtual mfxStatus CheckRequestType(mfxFrameAllocRequest *request);
-    virtual mfxStatus ReleaseResponse(mfxFrameAllocResponse *response);
-    virtual mfxStatus AllocImpl(mfxFrameAllocRequest *request, mfxFrameAllocResponse *response);
+  protected:
+    virtual mfxStatus CheckRequestType(mfxFrameAllocRequest* request);
+    virtual mfxStatus ReleaseResponse(mfxFrameAllocResponse* response);
+    virtual mfxStatus AllocImpl(mfxFrameAllocRequest* request, mfxFrameAllocResponse* response);
 
-    MFXBufferAllocator *m_pBufferAllocator;
+    MFXBufferAllocator* m_pBufferAllocator;
     bool m_bOwnBufferAllocator;
 };
 
 class SysMemBufferAllocator : public MFXBufferAllocator
 {
-public:
-    SysMemBufferAllocator();
-    virtual ~SysMemBufferAllocator();  
-    virtual mfxStatus AllocBuffer(mfxU32 nbytes, mfxU16 type, mfxMemId *mid);
-    virtual mfxStatus LockBuffer(mfxMemId mid, mfxU8 **ptr);
-    virtual mfxStatus UnlockBuffer(mfxMemId mid);    
-    virtual mfxStatus FreeBuffer(mfxMemId mid); 
+  public:
+    explicit SysMemBufferAllocator();
+    virtual ~SysMemBufferAllocator();
+    virtual mfxStatus AllocBuffer(mfxU32 nbytes, mfxU16 type, mfxMemId* mid);
+    virtual mfxStatus LockBuffer(mfxMemId mid, mfxU8** ptr);
+    virtual mfxStatus UnlockBuffer(mfxMemId mid);
+    virtual mfxStatus FreeBuffer(mfxMemId mid);
 };

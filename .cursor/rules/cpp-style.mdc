@@ -1,12 +1,12 @@
 ---
 description: C++ style for first-party sources
 globs: "**/*.{h,hpp,ipp,cpp}"
-alwaysApply: false
+alwaysApply: true
 ---
 
 # C++ style
 
-Apply these rules to new and edited first-party C++. Do not restyle the Intel Media SDK headers under `MSDK`.
+Apply these rules to first-party C++ throughout the repository. Do not restyle vendored headers and sources under `MSDK` or `third_party`.
 
 - Brace-initialize objects: `Vector{ x, y }`, `std::size_t count{ 0U }`. Keep parentheses when braces change meaning, such as `std::vector<T>(count)` or a constructor that would be narrowed by braces.
 - Suffix unsigned indices, sizes, and unsigned constants by value: `U` through 4294967295, `ULL` above that. Do not suffix signed, floating, or character literals.
@@ -26,7 +26,7 @@ Apply these rules to new and edited first-party C++. Do not restyle the Intel Me
 - Prefer `using` to `typedef`. Leave a `typedef` that is part of a C API.
 - Prefer `nullptr` to `NULL`.
 - Parenthesize each operand of `&&` and `||` when that operand is a comparison or another compound expression: `(index > 0U) && (index < count)`.
-- Group includes, with one blank line between groups, and sort each group lexicographically. An implementation file starts with its associated header. Then other project headers, then external non-OS headers, then OS headers, then C and C++ standard headers. Project headers use quotes. Every other header uses angle brackets. Keep every OS header in one guard chain: `#ifdef` for the first operating system and `#elif defined(...)` for each other operating system that has headers. Inside the Windows branch, include `<initguid.h>` before any GUID header, `<winsock2.h>` before `<Windows.h>`, and `<Windows.h>` before the other Windows headers.
+- Group includes, with one blank line between groups, and sort each group lexicographically. An implementation file starts with its associated header. Then other project headers, then external non-OS headers, then OS headers, then C and C++ standard headers. Project headers use quotes. Every other header uses angle brackets. Keep every OS header in one guard chain: `#ifdef` for the first operating system and `#elif defined(...)` for each other operating system that has headers. Inside the Windows branch, include `<initguid.h>` before any GUID header, `<winsock2.h>` before `<Windows.h>`, and `<Windows.h>` before the other Windows headers. Keep `#include "stdafx.h"` first in implementation files that use the precompiled header.
 
 ```cpp
 #include "Widget.h"

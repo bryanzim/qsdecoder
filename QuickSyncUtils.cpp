@@ -1,10 +1,10 @@
 /*
  * Copyright (c) 2011, INTEL CORPORATION
  * All rights reserved.
- * 
+ *
  * Redistribution and use in source and binary forms, with or without modification,
  * are permitted provided that the following conditions are met:
- * 
+ *
  * Redistributions of source code must retain the above copyright notice,
  * this list of conditions and the following disclaimer.
  * Redistributions in binary form must reproduce the above copyright notice,
@@ -27,29 +27,27 @@
  */
 
 #include "stdafx.h"
-#include "QuickSync_defs.h"
-#include "CodecInfo.h"
+
 #include "QuickSyncUtils.h"
 
-static bool s_SSE4_1_enabled = IsSSE41Enabled();
-static bool s_AVX2_enabled = IsAVX2Enabled();
+#include "CodecInfo.h"
+#include "QuickSync_defs.h"
 
-static const
-struct
+static const bool s_SSE4_1_enabled = IsSSE41Enabled();
+static const bool s_AVX2_enabled = IsAVX2Enabled();
+
+static const struct
 {
     // actual implementation
     mfxIMPL impl;
     // adapter's number
     int adapterID;
 
-} implTypes[] =
-{
-    {MFX_IMPL_HARDWARE, 0},
-    {MFX_IMPL_SOFTWARE, -1},
-    {MFX_IMPL_HARDWARE2, 1},
-    {MFX_IMPL_HARDWARE3, 2},
-    {MFX_IMPL_HARDWARE4, 3}
-};
+} implTypes[] = {{MFX_IMPL_HARDWARE, 0},
+                 {MFX_IMPL_SOFTWARE, -1},
+                 {MFX_IMPL_HARDWARE2, 1},
+                 {MFX_IMPL_HARDWARE3, 2},
+                 {MFX_IMPL_HARDWARE4, 3}};
 
 // gpu_memcpy_sse41 is a memcpy style function that copied data very fast from a
 // GPU tiled memory (uncached speculative write back memory)
@@ -58,27 +56,30 @@ struct
 #if defined(__clang__)
 __attribute__((target("sse4.1")))
 #endif
-void* gpu_memcpy_sse41(void* d, const void* s, size_t size)
+void* gpu_memcpy_sse41(void* d, const void* s, std::size_t size)
 {
-    static const size_t regsInLoop = 2;
+    static const std::size_t regsInLoop{2U};
 
-    if (d == NULL || s == NULL) return NULL;
-
-    // If memory is not aligned, use memcpy
-    bool isAligned = (((size_t)(s) | (size_t)(d)) & 0xF) == 0;
-    if (!(isAligned && s_SSE4_1_enabled))
+    if (d == nullptr || s == nullptr)
     {
-        return memcpy(d, s, size);
+        return nullptr;
     }
 
-    size_t reminder = size & (regsInLoop * sizeof(__m128i) - 1); // Copy 32 bytes every loop
-    size_t end = 0;
+    // If memory is not aligned, use memcpy
+    const bool isAligned = (((reinterpret_cast<std::size_t>(s) | reinterpret_cast<std::size_t>(d)) & 0xFU) == 0U);
+    if ((!isAligned) || (!s_SSE4_1_enabled))
+    {
+        return std::memcpy(d, s, size);
+    }
+
+    std::size_t reminder = size & (regsInLoop * sizeof(__m128i) - 1U); // Copy 32 bytes every loop
+    std::size_t end = 0U;
 
     __m128i xmm0, xmm1; // Will actually use xmm registers
-    __m128i* pTrg = (__m128i*)d;
+    __m128i* pTrg = reinterpret_cast<__m128i*>(d);
     __m128i* pTrgEnd = pTrg + ((size - reminder) >> 4);
-    __m128i* pSrc = (__m128i*)s;
-    
+    __m128i* pSrc = reinterpret_cast<__m128i*>(const_cast<void*>(s));
+
     // Make sure source is synced - doesn't hurt if not needed.
     _mm_sfence();
 
@@ -86,28 +87,28 @@ void* gpu_memcpy_sse41(void* d, const void* s, size_t size)
     {
         // _mm_stream_load_si128 emits the Streaming SIMD Extensions 4 (SSE4.1) instruction MOVNTDQA
         // Fastest method for copying GPU RAM. Available since Penryn (45nm Core 2 Duo/Quad)
-        xmm0  = _mm_stream_load_si128(pSrc);
-        xmm1  = _mm_stream_load_si128(pSrc + 1);
+        xmm0 = _mm_stream_load_si128(pSrc);
+        xmm1 = _mm_stream_load_si128(pSrc + 1);
         pSrc += regsInLoop;
 
         // _mm_store_si128 emit the SSE2 intruction MOVDQA (aligned store)
         // Note a streaming store instruction (bypass L3 cache) will probably be faster in synthetic
         // benchmarks but slower in real world usage as the buffer will be used by the application soon
         // and better keep the L3 cache hot.
-        _mm_store_si128(pTrg     , xmm0);
-        _mm_store_si128(pTrg +  1, xmm1);
-        _mm_store_si128(pTrg +  1, xmm1); // Not a bug - works 4.5% faster!
-        _mm_store_si128(pTrg +  1, xmm1);
+        _mm_store_si128(pTrg, xmm0);
+        _mm_store_si128(pTrg + 1, xmm1);
+        _mm_store_si128(pTrg + 1, xmm1); // Not a bug - works 4.5% faster!
+        _mm_store_si128(pTrg + 1, xmm1);
         pTrg += regsInLoop;
     }
 
     // Copy in 16 byte steps
-    if (reminder >= 16)
+    if (reminder >= 16U)
     {
         size = reminder;
-        reminder = size & 15;
+        reminder = size & 15U;
         end = size >> 4;
-        for (size_t i = 0; i < end; ++i)
+        for (std::size_t i{0U}; i < end; ++i)
         {
             pTrg[i] = _mm_stream_load_si128(pSrc + i);
         }
@@ -118,10 +119,10 @@ void* gpu_memcpy_sse41(void* d, const void* s, size_t size)
     {
         __m128i temp = _mm_stream_load_si128(pSrc + end);
 
-        char* ps = (char*)(&temp);
-        char* pt = (char*)(pTrg + end);
+        char* ps = reinterpret_cast<char*>(&temp);
+        char* pt = reinterpret_cast<char*>(pTrg + end);
 
-        for (size_t i = 0; i < reminder; ++i)
+        for (std::size_t i{0U}; i < reminder; ++i)
         {
             pt[i] = ps[i];
         }
@@ -131,34 +132,37 @@ void* gpu_memcpy_sse41(void* d, const void* s, size_t size)
 }
 
 // AVX2 copy function. Available since Haswell (4th Generation Core architecture) on premium models.
-#if !defined (AVX2_ENABLED)
-void* gpu_memcpy_avx2(void* d, const void* s, size_t size)
+#if !defined(AVX2_ENABLED)
+void* gpu_memcpy_avx2(void* d, const void* s, std::size_t size)
 {
     return gpu_memcpy_sse41(d, s, size);
 }
-#else //#if defined (AVX2_ENABLED)
-void* gpu_memcpy_avx2(void* d, const void* s, size_t size)
+#else  // #if defined (AVX2_ENABLED)
+void* gpu_memcpy_avx2(void* d, const void* s, std::size_t size)
 {
     // Must be exp of 2
-    static const size_t regsInLoop = 4; //TODO: need to tune this...
+    static const std::size_t regsInLoop{4U}; // TODO: need to tune this...
 
-    if (d == NULL || s == NULL) return NULL;
+    if (d == nullptr || s == nullptr)
+    {
+        return nullptr;
+    }
 
     // If memory is not AVX aligned (32B), use gpu_memcpy_sse41 -->TODO: check actual performance hit
-    bool isAligned = (((size_t)(s) | (size_t)(d)) & 0x1F) == 0;
-    if (!(isAligned && s_SSE4_1_enabled))
+    const bool isAligned = (((reinterpret_cast<std::size_t>(s) | reinterpret_cast<std::size_t>(d)) & 0x1FU) == 0U);
+    if ((!isAligned) || (!s_SSE4_1_enabled))
     {
         return gpu_memcpy_sse41(d, s, size);
     }
 
-    size_t reminder = size & (regsInLoop * sizeof(__m256i) - 1); // Copy 64 bytes every loop
-    size_t end = 0;
+    std::size_t reminder = size & (regsInLoop * sizeof(__m256i) - 1U); // Copy 64 bytes every loop
+    std::size_t end = 0U;
 
     __m256i ymm0, ymm1, ymm2, ymm3; // Will actually use ymm registers
-    __m256i* pTrg = (__m256i*)d;
+    __m256i* pTrg = reinterpret_cast<__m256i*>(d);
     __m256i* pTrgEnd = pTrg + ((size - reminder) >> 5);
-    __m256i* pSrc = (__m256i*)s;
-    
+    __m256i* pSrc = reinterpret_cast<__m256i*>(const_cast<void*>(s));
+
     // Make sure source is synced - doesn't hurt if not needed.
     _mm_sfence();
 
@@ -166,30 +170,30 @@ void* gpu_memcpy_avx2(void* d, const void* s, size_t size)
     {
         // _mm256_stream_load_si256 emits the AVX2 instruction VMOVNTDQA
         // Available since Haswell (22nm, 4th Generation Core)
-        ymm0  = _mm256_stream_load_si256(pSrc);
-        ymm1  = _mm256_stream_load_si256(pSrc + 1);
-        ymm2  = _mm256_stream_load_si256(pSrc + 2);
-        ymm3  = _mm256_stream_load_si256(pSrc + 3);
+        ymm0 = _mm256_stream_load_si256(pSrc);
+        ymm1 = _mm256_stream_load_si256(pSrc + 1);
+        ymm2 = _mm256_stream_load_si256(pSrc + 2);
+        ymm3 = _mm256_stream_load_si256(pSrc + 3);
         pSrc += regsInLoop;
 
         // _mm256_store_si256 emit the AVX intruction VMOVDQA (aligned store)
         // Note a streaming store instruction (bypass L3 cache) will probably be faster in synthetic
         // benchmarks but slower in real world usage as the buffer will be used by the application soon
         // and better keep the L3 cache hot.
-        _mm256_store_si256(pTrg     , ymm0);
-        _mm256_store_si256(pTrg +  1, ymm1);
-        _mm256_store_si256(pTrg +  2, ymm2);
-        _mm256_store_si256(pTrg +  3, ymm3);
+        _mm256_store_si256(pTrg, ymm0);
+        _mm256_store_si256(pTrg + 1, ymm1);
+        _mm256_store_si256(pTrg + 2, ymm2);
+        _mm256_store_si256(pTrg + 3, ymm3);
         pTrg += regsInLoop;
     }
 
     // Copy in 32 byte steps
-    if (reminder >= 32)
+    if (reminder >= 32U)
     {
         size = reminder;
-        reminder = size & 31;
+        reminder = size & 31U;
         end = size >> 5;
-        for (size_t i = 0; i < end; ++i)
+        for (std::size_t i{0U}; i < end; ++i)
         {
             pTrg[i] = _mm256_stream_load_si256(pSrc + i);
         }
@@ -200,10 +204,10 @@ void* gpu_memcpy_avx2(void* d, const void* s, size_t size)
     {
         __m256i temp = _mm256_stream_load_si256(pSrc + end);
 
-        char* ps = (char*)(&temp);
-        char* pt = (char*)(pTrg + end);
+        char* ps = reinterpret_cast<char*>(&temp);
+        char* pt = reinterpret_cast<char*>(pTrg + end);
 
-        for (size_t i = 0; i < reminder; ++i)
+        for (std::size_t i{0U}; i < reminder; ++i)
         {
             pt[i] = ps[i];
         }
@@ -216,10 +220,10 @@ void* gpu_memcpy_avx2(void* d, const void* s, size_t size)
 #pragma pack(push, 8)
 typedef struct tagTHREADNAME_INFO
 {
-   DWORD dwType;     // Must be 0x1000.
-   LPCSTR szName;    // Pointer to name (in user addr space).
-   DWORD dwThreadID; // Thread ID (-1=caller thread).
-   DWORD dwFlags;    // Reserved for future use, must be zero.
+    DWORD dwType;     // Must be 0x1000.
+    LPCSTR szName;    // Pointer to name (in user addr space).
+    DWORD dwThreadID; // Thread ID (-1=caller thread).
+    DWORD dwFlags;    // Reserved for future use, must be zero.
 } THREADNAME_INFO;
 #pragma pack(pop)
 
@@ -236,38 +240,34 @@ void SetThreadName(LPCSTR szThreadName, DWORD dwThreadID)
 
     __try
     {
-        #define MS_VC_EXCEPTION 0x406D1388
-        RaiseException(MS_VC_EXCEPTION, 0, sizeof(info)/sizeof(DWORD), (ULONG_PTR*)&info);
+#define MS_VC_EXCEPTION 0x406D1388
+        RaiseException(MS_VC_EXCEPTION, 0, sizeof(info) / sizeof(DWORD), reinterpret_cast<ULONG_PTR*>(&info));
     }
 // Disable static analysis warnings about this code
 #pragma warning(push)
-#pragma warning(disable: 6312 6322)
-    __except(EXCEPTION_CONTINUE_EXECUTION)
+#pragma warning(disable : 6312 6322)
+    __except (EXCEPTION_CONTINUE_EXECUTION)
     {
     }
 #pragma warning(pop)
-} 
+}
 
 #ifdef _DEBUG
-void DebugAssert(const TCHAR* pCondition,const TCHAR* pFileName, int iLine)
+void DebugAssert(const TCHAR* pCondition, const TCHAR* pFileName, int iLine)
 {
     TCHAR szInfo[2048];
-    _sntprintf_s(szInfo, sizeof(szInfo), _T("%s \nAt line %d of %s\nContinue? (Cancel to debug)"), pCondition, iLine, pFileName);
+    _sntprintf_s(szInfo, sizeof(szInfo), _T("%s \nAt line %d of %s\nContinue? (Cancel to debug)"), pCondition, iLine,
+                 pFileName);
 
-    int msgId = MessageBox(NULL, szInfo, _T("ASSERT Failed"),
-        MB_SYSTEMMODAL | MB_ICONHAND | MB_YESNOCANCEL | MB_SETFOREGROUND);
+    int msgId = MessageBox(nullptr, szInfo, _T("ASSERT Failed"),
+                           MB_SYSTEMMODAL | MB_ICONHAND | MB_YESNOCANCEL | MB_SETFOREGROUND);
     switch (msgId)
     {
-    case IDNO:              /* Kill the application */
-        FatalAppExit(FALSE, _T("Application terminated"));
-        break;
+    case IDNO: /* Kill the application */ FatalAppExit(FALSE, _T("Application terminated")); break;
 
-    case IDCANCEL:          /* Break into the debugger */
-        DebugBreak();
-        break;
+    case IDCANCEL: /* Break into the debugger */ DebugBreak(); break;
 
-    case IDYES:             /* Ignore assertion continue execution */
-        break;
+    case IDYES: /* Ignore assertion continue execution */ break;
     }
 }
 
@@ -275,11 +275,15 @@ void DebugAssert(const TCHAR* pCondition,const TCHAR* pFileName, int iLine)
 
 // Finds greatest common denominator
 mfxU32 GCD(mfxU32 a, mfxU32 b)
-{    
+{
     if (0 == a)
+    {
         return b;
+    }
     else if (0 == b)
+    {
         return a;
+    }
 
     mfxU32 a1, b1;
 
@@ -288,7 +292,7 @@ mfxU32 GCD(mfxU32 a, mfxU32 b)
         a1 = a;
         b1 = b;
     }
-    else 
+    else
     {
         a1 = b;
         b1 = a;
@@ -318,8 +322,8 @@ mfxStatus PARtoDAR(DWORD parw, DWORD parh, DWORD w, DWORD h, DWORD& darw, DWORD&
     mfxU32 gcd = GCD(w, h);
 
     // Divide by greatest common divisor
-    reduced_w =  w / gcd;
-    reduced_h =  h / gcd;
+    reduced_w = w / gcd;
+    reduced_h = h / gcd;
 
     darw = reduced_w * parw;
     darh = reduced_h * parh;
@@ -342,8 +346,8 @@ mfxStatus DARtoPAR(mfxU32 darw, mfxU32 darh, mfxU32 w, mfxU32 h, mfxU16& parw, m
     mfxU32 gcd = GCD(w, h);
 
     // Divide by greatest common divisor to fit into mfxU16
-    reduced_w =  (mfxU16) (w / gcd);
-    reduced_h =  (mfxU16) (h / gcd);
+    reduced_w = static_cast<mfxU16>(w / gcd);
+    reduced_h = static_cast<mfxU16>(h / gcd);
 
     // For mpeg2 we need to set exact values for par (standard supports only dar 4:3, 16:9, 221:100, 1:1)
     if (darw * 3 == darh * 4)
@@ -354,7 +358,7 @@ mfxStatus DARtoPAR(mfxU32 darw, mfxU32 darh, mfxU32 w, mfxU32 h, mfxU16& parw, m
     else if (darw * 9 == darh * 16)
     {
         parw = 16 * reduced_h;
-        parh = 9  * reduced_w;
+        parh = 9 * reduced_w;
     }
     else if (darw * 100 == darh * 221)
     {
@@ -368,14 +372,14 @@ mfxStatus DARtoPAR(mfxU32 darw, mfxU32 darh, mfxU32 w, mfxU32 h, mfxU16& parw, m
     }
     else
     {
-        parw = (mfxU16)((DOUBLE)(darw * reduced_h) / (darh * reduced_w) * 1000);
+        parw = static_cast<mfxU16>(static_cast<DOUBLE>(darw * reduced_h) / (darh * reduced_w) * 1000);
         parh = 1000;
     }
 
     // Reduce ratio
     gcd = GCD(parw, parh);
-    parw /= (mfxU16)gcd;
-    parh /= (mfxU16)gcd;
+    parw /= static_cast<mfxU16>(gcd);
+    parh /= static_cast<mfxU16>(gcd);
 
     return MFX_ERR_NONE;
 }
@@ -384,11 +388,10 @@ const char* GetCodecName(DWORD codec)
 {
     switch (codec)
     {
-    case MFX_CODEC_AVC:   return "AVC";
+    case MFX_CODEC_AVC: return "AVC";
     case MFX_CODEC_MPEG2: return "MPEG2";
-    case MFX_CODEC_VC1:   return "VC1";
-    default:
-        return "Unknown";
+    case MFX_CODEC_VC1: return "VC1";
+    default: return "Unknown";
     }
 }
 
@@ -399,42 +402,42 @@ const char* GetProfileName(DWORD codec, DWORD profile)
     case MFX_CODEC_AVC:
         switch (profile)
         {
-        case QS_PROFILE_H264_BASELINE:             return "Baseline";
+        case QS_PROFILE_H264_BASELINE: return "Baseline";
         case QS_PROFILE_H264_CONSTRAINED_BASELINE: return "Constrained Baseline";
-        case QS_PROFILE_H264_MAIN:                 return "Main";
-        case QS_PROFILE_H264_EXTENDED:             return "Extended";
-        case QS_PROFILE_H264_HIGH:                 return "High";
-        case QS_PROFILE_H264_HIGH_10:              return "High 10";
-        case QS_PROFILE_H264_HIGH_10_INTRA:        return "High 10 Intra";
-        case QS_PROFILE_H264_HIGH_422:             return "High 4:2:2";
-        case QS_PROFILE_H264_HIGH_422_INTRA:       return "High 4:2:2 Intra";
-        case QS_PROFILE_H264_HIGH_444:             return "High 4:4:4";
-        case QS_PROFILE_H264_HIGH_444_PREDICTIVE:  return "High 4:4:4 Preditive";
-        case QS_PROFILE_H264_HIGH_444_INTRA:       return "High 4:4:4 Intra";
-        case QS_PROFILE_H264_CAVLC_444:            return "CAVLC 4:4:4 Intra";
-        case QS_PROFILE_H264_MULTIVIEW_HIGH:       return "Multi View High";
-        case QS_PROFILE_H264_STEREO_HIGH:          return "Stereo High"; 
+        case QS_PROFILE_H264_MAIN: return "Main";
+        case QS_PROFILE_H264_EXTENDED: return "Extended";
+        case QS_PROFILE_H264_HIGH: return "High";
+        case QS_PROFILE_H264_HIGH_10: return "High 10";
+        case QS_PROFILE_H264_HIGH_10_INTRA: return "High 10 Intra";
+        case QS_PROFILE_H264_HIGH_422: return "High 4:2:2";
+        case QS_PROFILE_H264_HIGH_422_INTRA: return "High 4:2:2 Intra";
+        case QS_PROFILE_H264_HIGH_444: return "High 4:4:4";
+        case QS_PROFILE_H264_HIGH_444_PREDICTIVE: return "High 4:4:4 Preditive";
+        case QS_PROFILE_H264_HIGH_444_INTRA: return "High 4:4:4 Intra";
+        case QS_PROFILE_H264_CAVLC_444: return "CAVLC 4:4:4 Intra";
+        case QS_PROFILE_H264_MULTIVIEW_HIGH: return "Multi View High";
+        case QS_PROFILE_H264_STEREO_HIGH: return "Stereo High";
         }
         break;
 
     case MFX_CODEC_MPEG2:
         switch (profile)
         {
-        case QS_PROFILE_MPEG2_422:                return "4:2:2";
-        case QS_PROFILE_MPEG2_HIGH:               return "High";
+        case QS_PROFILE_MPEG2_422: return "4:2:2";
+        case QS_PROFILE_MPEG2_HIGH: return "High";
         case QS_PROFILE_MPEG2_SPATIALLY_SCALABLE: return "Spatially Scalable";
-        case QS_PROFILE_MPEG2_SNR_SCALABLE:       return "SNR Scalable";
-        case QS_PROFILE_MPEG2_MAIN:               return "Main";
-        case QS_PROFILE_MPEG2_SIMPLE:             return "Simple";
+        case QS_PROFILE_MPEG2_SNR_SCALABLE: return "SNR Scalable";
+        case QS_PROFILE_MPEG2_MAIN: return "Main";
+        case QS_PROFILE_MPEG2_SIMPLE: return "Simple";
         }
         break;
 
     case MFX_CODEC_VC1:
         switch (profile)
         {
-        case QS_PROFILE_VC1_SIMPLE:   return "Simple";
-        case QS_PROFILE_VC1_MAIN:     return "Main";
-        case QS_PROFILE_VC1_COMPLEX:  return "Complex";
+        case QS_PROFILE_VC1_SIMPLE: return "Simple";
+        case QS_PROFILE_VC1_MAIN: return "Main";
+        case QS_PROFILE_VC1_COMPLEX: return "Complex";
         case QS_PROFILE_VC1_ADVANCED: return "Advanced";
         }
         break;
@@ -447,26 +450,26 @@ const char* GetProfileName(DWORD codec, DWORD profile)
 
 bool IsSSE41Enabled() // for MOVNTDQA instruction
 {
-   int CPUInfo[4];
+    int CPUInfo[4];
     __cpuid(CPUInfo, 1);
 
-    return 0 != (CPUInfo[2] & (1<<19)); // 19th bit of 2nd reg means sse4.1 is enabled
+    return 0 != (CPUInfo[2] & (1 << 19)); // 19th bit of 2nd reg means sse4.1 is enabled
 }
 
 bool IsAVX2Enabled() // for VMOVNTDQA
 {
-   int CPUInfo[4];
+    int CPUInfo[4];
     __cpuid(CPUInfo, 7);
 
-    return 0 != (CPUInfo[1] & (1<<5)); // 5th bit of 2nd reg means AVX2 is enabled
+    return 0 != (CPUInfo[1] & (1 << 5)); // 5th bit of 2nd reg means AVX2 is enabled
 }
 
 #define MIN_BUFF_SIZE (1 << 18)
 
-static void* mt_copy(void* d, const void* s, size_t size, Tmemcpy memcpyFunc)
+static void* mt_copy(void* d, const void* s, std::size_t size, Tmemcpy memcpyFunc)
 {
-    MSDK_CHECK_POINTER(d, NULL);
-    MSDK_CHECK_POINTER(s, NULL);
+    MSDK_CHECK_POINTER(d, nullptr);
+    MSDK_CHECK_POINTER(s, nullptr);
 
     // Buffer is very small and not worth the effort
     if (size < MIN_BUFF_SIZE)
@@ -474,27 +477,25 @@ static void* mt_copy(void* d, const void* s, size_t size, Tmemcpy memcpyFunc)
         return memcpyFunc(d, s, size);
     }
 
-    size_t blockSize = (size / 2) & ~31; // Make size a multiple of 32 bytes
-    const size_t offsets[] = { 0, blockSize, size };
+    const std::size_t blockSize = (size / 2U) & ~31U; // Make size a multiple of 32 bytes
+    const std::size_t offsets[] = {0U, blockSize, size};
 
-    Concurrency::parallel_for(0, 2, [d, s, &offsets, memcpyFunc](int i)
-    {
-        memcpyFunc((char*)d + offsets[i], (const char*)s + offsets[i], offsets[i + 1] - offsets[i]);
+    Concurrency::parallel_for(0, 2, [d, s, &offsets, memcpyFunc](int i) {
+        memcpyFunc(reinterpret_cast<char*>(d) + offsets[i], reinterpret_cast<const char*>(s) + offsets[i],
+                   offsets[i + 1U] - offsets[i]);
     });
 
     return d;
 }
 
-void* mt_memcpy(void* d, const void* s, size_t size)
+void* mt_memcpy(void* d, const void* s, std::size_t size)
 {
-    return mt_copy(d, s, size, memcpy);
+    return mt_copy(d, s, size, std::memcpy);
 }
 
-void* mt_gpu_memcpy(void* d, const void* s, size_t size)
+void* mt_gpu_memcpy(void* d, const void* s, std::size_t size)
 {
-    return (s_AVX2_enabled) ?
-        mt_copy(d, s, size, gpu_memcpy_avx2) :
-        mt_copy(d, s, size, gpu_memcpy_sse41);
+    return (s_AVX2_enabled) ? mt_copy(d, s, size, gpu_memcpy_avx2) : mt_copy(d, s, size, gpu_memcpy_sse41);
 }
 
 int GetIntelAdapterIdD3D9(IDirect3D9* _pd3d)
@@ -503,19 +504,24 @@ int GetIntelAdapterIdD3D9(IDirect3D9* _pd3d)
     if (!pd3d)
     {
         pd3d = Direct3DCreate9(D3D_SDK_VERSION);
-        if (!pd3d) return -1;
+        if (!pd3d)
+        {
+            return -1;
+        }
     }
 
-    unsigned adapterCount = (int)pd3d->GetAdapterCount();
+    const unsigned adapterCount = static_cast<unsigned>(pd3d->GetAdapterCount());
     D3DADAPTER_IDENTIFIER9 adIdentifier;
-    for (int i = adapterCount-1; i >= 0; --i)
+    for (int i = adapterCount - 1; i >= 0; --i)
     {
         HRESULT hr = pd3d->GetAdapterIdentifier(i, 0, &adIdentifier);
         if (SUCCEEDED(hr))
         {
             // Look for Intel's vendor ID (8086h)
             if (adIdentifier.VendorId == 0x8086)
+            {
                 return i;
+            }
         }
     }
 
@@ -525,7 +531,7 @@ int GetIntelAdapterIdD3D9(IDirect3D9* _pd3d)
 // Get the ID of the adapter (GPU) associated with an MSDK session, -1 for SW session
 int GetMSDKAdapterNumber(mfxSession session)
 {
-    int adapterNum = -1; // SW
+    int adapterNum = -1;              // SW
     mfxIMPL impl = MFX_IMPL_SOFTWARE; // default in case no HW IMPL is found
 
     // we don't care for error codes in further code; if something goes wrong we fall back to the default adapter
@@ -537,7 +543,7 @@ int GetMSDKAdapterNumber(mfxSession session)
     {
         // an auxiliary session, internal for this function
         mfxSession auxSession;
-        memset(&auxSession, 0, sizeof(auxSession));
+        std::memset(&auxSession, 0, sizeof(auxSession));
 
         mfxVersion ver = {1, 1}; // minimum API version which supports multiple devices
         MFXInit(MFX_IMPL_HARDWARE_ANY, &ver, &auxSession);
@@ -549,7 +555,7 @@ int GetMSDKAdapterNumber(mfxSession session)
     mfxIMPL baseImpl = MFX_IMPL_BASETYPE(impl);
 
     // get corresponding adapter number
-    for (mfxU8 i = 0; i < sizeof(implTypes)/sizeof(implTypes[0]); ++i)
+    for (mfxU8 i = 0U; i < sizeof(implTypes) / sizeof(implTypes[0]); ++i)
     {
         if (implTypes[i].impl == baseImpl)
         {

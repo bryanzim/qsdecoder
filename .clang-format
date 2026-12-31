@@ -9,7 +9,6 @@ AlignAfterOpenBracket: Align
 AlignEscapedNewlines: Left
 AlignOperands: true
 AlignTrailingComments: true
-# AllowShortBlocksOnASingleLine: Empty
 AllowShortCaseLabelsOnASingleLine: true
 AllowShortFunctionsOnASingleLine: InlineOnly
 AllowShortIfStatementsOnASingleLine: Never
@@ -18,17 +17,16 @@ AlwaysBreakAfterReturnType: None
 BreakConstructorInitializers: BeforeComma
 BreakInheritanceList: BeforeComma
 Cpp11BracedListStyle: true
-PointerAlignment: Right
+InsertBraces: true
+PointerAlignment: Left
+QualifierAlignment: Left
 SpaceBeforeAssignmentOperators: true
 SpaceBeforeCtorInitializerColon: true
 SpaceBeforeInheritanceColon: true
 SpaceBeforeParens: ControlStatements
 SpaceBeforeRangeBasedForLoopColon: true
-# SpaceBeforeSquareBrackets: false
-# SpaceInEmptyBlock: false
 SpaceInEmptyParentheses: false
 SpacesInAngles: false
 SpacesInCStyleCastParentheses: false
-# SpacesInConditionalStatement: false
 SpacesInParentheses: false
 SpacesInSquareBrackets: false
